@@ -1,0 +1,4069 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CUBE-SCAPE: Complete Nostalgic Edition V10</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #0b0a1a;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 🌆 ドット絵ノスタルジック背景（MAP外の空） */
+        #pixel-bg-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -2;
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #retro-filter {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            z-index: 2;
+            pointer-events: none;
+            opacity: 0.35;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(255, 209, 102, 0.4);
+            pointer-events: none;
+            z-index: 3;
+        }
+        h1 {
+            margin: 0 0 4px 0;
+            font-size: 1.3rem;
+            letter-spacing: 0.15em;
+            color: #ffd166;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 900;
+        }
+        p {
+            margin: 0;
+            font-size: 0.75rem;
+            opacity: 0.9;
+            letter-spacing: 0.05em;
+        }
+        .btn-container {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            pointer-events: auto;
+            width: 95%;
+            max-width: 1100px;
+            z-index: 3;
+        }
+        button, select {
+            background: rgba(15, 10, 25, 0.85);
+            border: 2px solid rgba(255, 209, 102, 0.6);
+            color: #ffd166;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.7rem;
+            font-weight: bold;
+            font-family: 'Courier New', Courier, monospace;
+            backdrop-filter: blur(4px);
+            transition: all 0.15s ease;
+            box-shadow: 4px 4px 0px rgba(0,0,0,1);
+        }
+        button:active, button.active {
+            background: #ffd166;
+            color: #0f0a19;
+            border-color: #ffd166;
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px rgba(0,0,0,1);
+        }
+        select {
+            cursor: pointer;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+            padding-right: 24px;
+            background-image: url("data:image/svg+xml;utf8,<svg fill='%23ffd166' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>");
+            background-repeat: no-repeat;
+            background-position: cubic-bezier(0.1, 1, 0.1, 1) right 4px center;
+            background-size: 16px;
+        }
+        #stats {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(15, 10, 25, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-family: monospace;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+            z-index: 3;
+            box-shadow: 4px 4px 0px rgba(0,0,0,1);
+        }
+        .stat-line {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 4px;
+        }
+        .stat-line:last-child {
+            margin-bottom: 0;
+        }
+        .stat-val {
+            color: #ffd166;
+            font-weight: bold;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            background: rgba(15, 10, 25, 0.85);
+            border: 2px solid rgba(255, 209, 102, 0.6);
+            border-radius: 4px;
+            box-shadow: 4px 4px 0px rgba(0,0,0,1);
+            padding: 0 8px;
+            gap: 6px;
+        }
+        .control-label {
+            color: #ffd166;
+            font-size: 0.65rem;
+            font-weight: bold;
+            font-family: monospace;
+        }
+        .control-btn {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            color: #ffd166;
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .control-btn:active {
+            transform: scale(0.9);
+            background: rgba(255, 209, 102, 0.2);
+        }
+
+        /* ねこプロフィール モーダルスタイル */
+        #cat-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 10, 25, 0.95);
+            border: 3px solid #ffd166;
+            border-radius: 8px;
+            padding: 16px;
+            color: #fff;
+            font-family: monospace;
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.8);
+            z-index: 1000;
+            display: none;
+            width: 290px;
+            pointer-events: auto;
+        }
+        #cat-modal h3 {
+            margin: 0 0 12px 0;
+            color: #ffd166;
+            border-bottom: 2px dashed #ffd166;
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+        }
+        #cat-modal .close-btn {
+            cursor: pointer;
+            color: #ff5e57;
+            font-weight: bold;
+        }
+        #cat-modal p {
+            margin: 6px 0;
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+        .modal-label {
+            color: #ffd166;
+            font-weight: bold;
+        }
+
+        /* 汎用インフォモーダル（作業員・建物・街の歴史用） */
+        #info-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 10, 25, 0.95);
+            border: 3px solid #7bed9f;
+            border-radius: 8px;
+            padding: 16px;
+            color: #fff;
+            font-family: monospace;
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.8);
+            z-index: 1000;
+            display: none;
+            width: 290px;
+            pointer-events: auto;
+        }
+        #info-modal h3 {
+            margin: 0 0 12px 0;
+            color: #7bed9f;
+            border-bottom: 2px dashed #7bed9f;
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+        }
+        #info-modal p { margin: 6px 0; font-size: 0.75rem; line-height: 1.5; }
+        #info-modal .close-btn { cursor: pointer; color: #ff5e57; font-weight: bold; }
+        .info-label { color: #7bed9f; font-weight: bold; }
+
+        /* 街の歴史モーダル */
+        #history-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 10, 25, 0.96);
+            border: 3px solid #ffd166;
+            border-radius: 8px;
+            padding: 16px;
+            color: #fff;
+            font-family: monospace;
+            box-shadow: 8px 8px 0px rgba(0,0,0,0.8);
+            z-index: 1000;
+            display: none;
+            width: 320px;
+            max-height: 60vh;
+            overflow-y: auto;
+            pointer-events: auto;
+        }
+        #history-modal h3 {
+            margin: 0 0 10px 0;
+            color: #ffd166;
+            border-bottom: 2px dashed #ffd166;
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+        #history-modal .close-btn { cursor: pointer; color: #ff5e57; font-weight: bold; }
+        .history-entry {
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            padding: 6px 0;
+            font-size: 0.7rem;
+            line-height: 1.5;
+        }
+        .history-entry .h-name { color: #ffd166; font-weight: bold; }
+
+        /* トースト通知（ランダムイベント） */
+        #toast-container {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+            width: 90%;
+            max-width: 460px;
+        }
+        .toast {
+            background: rgba(15, 10, 25, 0.92);
+            border: 2px solid #ffd166;
+            border-radius: 4px;
+            padding: 8px 16px;
+            color: #ffd166;
+            font-family: monospace;
+            font-size: 0.75rem;
+            text-align: center;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.8);
+            opacity: 0;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            transform: translateY(-10px);
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast .toast-sub { color: #fff; opacity: 0.85; font-size: 0.65rem; display: block; margin-top: 2px; }
+
+        /* 街の名前・活気度バー */
+        #city-name-line {
+            font-size: 0.85rem;
+            color: #7bed9f;
+            margin-top: 2px;
+            cursor: pointer;
+            pointer-events: auto;
+            letter-spacing: 0.05em;
+        }
+        #vibrancy-wrap {
+            margin-top: 6px;
+            width: 200px;
+        }
+        #vibrancy-label {
+            font-size: 0.6rem;
+            color: #fff;
+            opacity: 0.85;
+            margin-bottom: 2px;
+        }
+        #vibrancy-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        #vibrancy-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #7bed9f, #ffd166);
+            transition: width 0.6s ease;
+        }
+
+        /* 昼夜サイクル用の「夜空」背景（canvasの背後に配置し、3D描画自体は暗くしない） */
+        #daynight-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: linear-gradient(to bottom,
+                #050818 0%, #050818 15%,
+                #0b0f3d 15%, #0b0f3d 34%,
+                #2c1b56 34%, #2c1b56 54%,
+                #6a2c5f 54%, #6a2c5f 74%,
+                #c15a6b 74%, #c15a6b 100%
+            );
+            opacity: 0;
+            z-index: 0;
+            pointer-events: none;
+            transition: opacity 1.2s ease;
+        }
+        #daynight-tint {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: radial-gradient(ellipse at 50% 100%, rgba(255,163,102,0.55) 0%, rgba(255,163,102,0) 60%);
+            opacity: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* フォトモード */
+        body.photo-mode #ui-overlay,
+        body.photo-mode #stats,
+        body.photo-mode #menu-toggle,
+        body.photo-mode #side-menu,
+        body.photo-mode #retro-filter {
+            display: none !important;
+        }
+        #photo-exit-bar {
+            display: none;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 6;
+            gap: 8px;
+            pointer-events: auto;
+        }
+        body.photo-mode #photo-exit-bar { display: flex; }
+
+        /* リクエストモード用カーソル強調 */
+        body.request-mode #canvas-container { cursor: crosshair; }
+
+        /* 💬 吹き出し（歩行者・飛行物体プロフィール） */
+        #speech-bubble {
+            position: absolute;
+            z-index: 20;
+            pointer-events: none;
+            transform: translate(-50%, -100%);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            top: 0; left: 0;
+        }
+        #speech-bubble.show { opacity: 1; }
+        #speech-bubble-inner {
+            background: rgba(255, 255, 255, 0.97);
+            color: #2f3542;
+            border-radius: 14px;
+            padding: 8px 12px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.68rem;
+            line-height: 1.55;
+            max-width: 210px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+            position: relative;
+        }
+        #speech-bubble-inner::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 8px 7px 0 7px;
+            border-style: solid;
+            border-color: rgba(255, 255, 255, 0.97) transparent transparent transparent;
+        }
+        #speech-bubble .sb-name {
+            font-weight: bold;
+            color: #ff6b81;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        /* ☰ ハンバーガーメニュー */
+        #menu-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 16px;
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: rgba(20, 15, 35, 0.62);
+            border: 1px solid rgba(255,255,255,0.3);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+            z-index: 60;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: background 0.25s ease;
+        }
+        #menu-toggle span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: #ffd166;
+            border-radius: 2px;
+            transition: transform 0.3s ease, opacity 0.2s ease;
+        }
+        body.menu-open #menu-toggle {
+            background: rgba(255, 209, 102, 0.92);
+        }
+        body.menu-open #menu-toggle span { background: #0f0a19; }
+        body.menu-open #menu-toggle span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+        body.menu-open #menu-toggle span:nth-child(2) { opacity: 0; }
+        body.menu-open #menu-toggle span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+        #menu-backdrop {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.35);
+            z-index: 55;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        body.menu-open #menu-backdrop { opacity: 1; pointer-events: auto; }
+
+        #side-menu {
+            position: fixed;
+            top: 0; right: 0;
+            width: 250px;
+            max-width: 78vw;
+            height: 100vh;
+            background: rgba(15, 10, 28, 0.88);
+            backdrop-filter: blur(14px);
+            border-left: 1px solid rgba(255,255,255,0.15);
+            z-index: 58;
+            transform: translateX(100%);
+            transition: transform 0.32s cubic-bezier(.2,.9,.3,1);
+            overflow-y: auto;
+            padding: 54px 16px 90px 16px;
+            box-sizing: border-box;
+        }
+        body.menu-open #side-menu { transform: translateX(0); }
+
+        #side-menu-inner {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        #side-menu button, #side-menu select {
+            width: 100%;
+            background: rgba(255,255,255,0.06) !important;
+            border: 1px solid rgba(255,255,255,0.22) !important;
+            color: #fff !important;
+            font-size: 0.68rem !important;
+            padding: 10px 12px !important;
+            border-radius: 10px !important;
+            box-shadow: none !important;
+            text-align: left;
+        }
+        #side-menu button.active {
+            background: rgba(255, 209, 102, 0.85) !important;
+            color: #0f0a19 !important;
+            border-color: #ffd166 !important;
+        }
+        #side-menu .control-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 10px;
+            padding: 6px 10px;
+        }
+        #side-menu .control-label { color: #ffd166 !important; }
+        #side-menu-title {
+            position: absolute;
+            top: 24px; left: 20px;
+            color: #ffd166;
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            opacity: 0.85;
+        }
+        body.photo-mode #menu-toggle,
+        body.photo-mode #side-menu,
+        body.photo-mode #menu-backdrop { display: none !important; }
+    </style>
+    <style>
+        #side-menu::-webkit-scrollbar { width: 5px; }
+        #side-menu::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 4px; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.32/Tone.min.js"></script>
+</head>
+<body>
+    <canvas id="pixel-bg-canvas"></canvas>
+    <div id="daynight-overlay"></div>
+    <div id="daynight-tint"></div>
+    <div id="retro-filter"></div>
+    <div id="canvas-container"></div>
+
+    <div id="toast-container"></div>
+
+    <div id="ui-overlay">
+        <h1>CUBE-SCAPE: NOSTALGIA WORLD V10</h1>
+        <p>Living City: Day/Night, Weather, Events & the People Who Live There</p>
+        <div id="city-name-line" onclick="openHistoryModal()">🏙️ <span id="city-name-val">???</span>（タップで歴代の街）</div>
+        <div id="vibrancy-wrap">
+            <div id="vibrancy-label">VIBRANCY: <span id="vibrancy-tier-label">村</span></div>
+            <div id="vibrancy-bar-bg"><div id="vibrancy-bar-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="stats">
+        <div class="stat-line"><span>TIME:</span><span id="stat-time" class="stat-val">06:00 / YEAR 1</span></div>
+        <div class="stat-line"><span>DEVELOPED:</span><span id="stat-cells" class="stat-val">0</span></div>
+        <div class="stat-line"><span>BUILDINGS:</span><span id="stat-builds" class="stat-val">0</span></div>
+        <div class="stat-line"><span>LANDMARKS:</span><span id="stat-landmarks" class="stat-val" style="color:#00ffcc;">0</span></div>
+        <div class="stat-line"><span>POPULATION:</span><span id="stat-population" class="stat-val" style="color:#a29bfe;">0</span></div>
+        <div class="stat-line"><span>GRID SIZE:</span><span id="stat-grid" class="stat-val">19x19</span></div>
+        <div class="stat-line"><span>SEASON:</span><span id="stat-season" class="stat-val" style="color:#ffb8b8;">SPRING (櫻)</span></div>
+        <div class="stat-line"><span>WEATHER:</span><span id="stat-weather" class="stat-val" style="color:#74b9ff;">CLEAR</span></div>
+    </div>
+
+    <div id="cat-modal">
+        <h3><span>🐈 ねこプロフィール</span><span class="close-btn" onclick="closeCatModal()">[X]</span></h3>
+        <p><span class="modal-label">なまえ:</span> <span id="cat-name">???</span></p>
+        <p><span class="modal-label">おとし:</span> <span id="cat-age">?</span> さい</p>
+        <p><span class="modal-label">毛柄タイプ:</span> <span id="cat-breed">???</span></p>
+        <p><span class="modal-label">お気に入り:</span> <span id="cat-place">???</span></p>
+        <p><span class="modal-label">ひみつ:</span> <span id="cat-info">???</span></p>
+    </div>
+
+    <div id="info-modal">
+        <h3><span id="info-title">???</span><span class="close-btn" onclick="closeInfoModal()">[X]</span></h3>
+        <div id="info-body"></div>
+    </div>
+
+    <div id="history-modal">
+        <h3><span>🏙️ 歴代の街</span><span class="close-btn" onclick="closeHistoryModal()">[X]</span></h3>
+        <div id="history-body"><p style="opacity:0.7; font-size:0.7rem;">まだ記録がありません（RESETすると記録されます）</p></div>
+    </div>
+
+    <div id="photo-exit-bar">
+        <button id="btn-photo-save">📸 SAVE PNG</button>
+        <button id="btn-photo-exit">EXIT PHOTO MODE</button>
+    </div>
+
+    <div id="menu-toggle"><span></span><span></span><span></span></div>
+    <div id="menu-backdrop"></div>
+    <div id="side-menu">
+        <div id="side-menu-title">MENU</div>
+        <div id="side-menu-inner">
+            <button id="btn-theme" class="active">THEME: パープルサンセット</button>
+            <button id="btn-season" class="active">SEASON: SPRING</button>
+            <button id="btn-weather">WEATHER: CLEAR</button>
+            <button id="btn-camera" class="active">CAMERA: AUTO</button>
+            <button id="btn-speed">SPEED: x1</button>
+            <button id="btn-preview" class="active">PREVIEW: RUNNING</button>
+            <button id="btn-sound">SOUND: OFF</button>
+            <button id="btn-photo">📸 PHOTO MODE</button>
+            <button id="btn-request">🎯 REQUEST: OFF</button>
+            <button id="btn-dystopia">☠ DYSTOPIA MODE</button>
+
+            <div class="control-group">
+                <span class="control-label">GRID:</span>
+                <select id="select-grid">
+                    <option value="11">11 x 11</option>
+                    <option value="15">15 x 15</option>
+                    <option value="19" selected>19 x 19</option>
+                    <option value="23">23 x 23</option>
+                    <option value="27">27 x 27</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">CATS:</span>
+                <button class="control-btn" id="btn-cat-dec">-</button>
+                <span id="val-cats" class="control-label" style="color:#fff; min-width: 14px; text-align: center;">10</span>
+                <button class="control-btn" id="btn-cat-inc">+</button>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">WORKERS:</span>
+                <button class="control-btn" id="btn-worker-dec">-</button>
+                <span id="val-workers" class="control-label" style="color:#fff; min-width: 14px; text-align: center;">1</span>
+                <button class="control-btn" id="btn-worker-inc">+</button>
+            </div>
+
+            <button id="btn-reset">RESET</button>
+        </div>
+    </div>
+
+    <div id="speech-bubble"><div id="speech-bubble-inner"></div></div>
+
+
+    <script>
+        // --- 設定・定数 ---
+        let GRID_SIZE = 19; 
+        const CELL_SIZE = 2.6; 
+        let scene, camera, renderer, controls;
+        let composer, bloomPass;
+        let raycaster, mouse; 
+        
+        let gridData = {}; 
+        let activeAssets = {}; 
+        
+        let cameraMode = 'auto';
+        let moveDelay = 1300; 
+        let developedCells = 0;
+        let totalBuildings = 0;
+        let totalLandmarks = 0;
+        let cityPopulation = 0;
+
+        // --- 👨‍👩‍👧 人口算出：建物レベル別の基準値±ばらつき × 建物サイズ倍率 ---
+        const POP_TABLE = {
+            1: { base: 100, variance: 30 },
+            2: { base: 220, variance: 50 },
+            3: { base: 380, variance: 80 },
+            4: { base: 560, variance: 110 }
+        };
+        const POP_MEGA = { base: 2400, variance: 500 };
+        const POP_LANDMARK = { base: 0, variance: 0 };
+
+        function computePopulation(level, sizeScale, isMega, isLandmark) {
+            if (isLandmark) return POP_LANDMARK.base;
+            const table = isMega ? POP_MEGA : (POP_TABLE[Math.min(4, Math.max(1, level))] || POP_TABLE[1]);
+            const variance = (Math.random() * 2 - 1) * table.variance;
+            const raw = (table.base + variance) * (sizeScale || 1);
+            return Math.max(0, Math.round(raw));
+        }
+
+        // 街全体の人口を再集計してUIに反映（風化が進むほど住民は減っていく）
+        function updateCityPopulation() {
+            let total = 0;
+            for (let key in gridData) {
+                const d = gridData[key];
+                if (!d || !d.population) continue;
+                const decayFactor = Math.max(0, 1 - (d.decayStage || 0) * 0.28);
+                total += Math.round(d.population * decayFactor);
+            }
+            cityPopulation = total;
+            const el = document.getElementById('stat-population');
+            if (el) el.innerText = cityPopulation.toLocaleString();
+        }
+        let currentTheme = 'orange'; 
+
+        // --- 🌆 ドット絵ノスタルジック背景パレット（淡いパープル・ネイビー系） ---
+        const PIXEL_BG_PALETTES = {
+            orange: { bands: ['#241a3d', '#3d2a52', '#6b3f66', '#a3607a', '#d99a8c'], star: '#fff6e0', moon: '#ffe9c2', silhouette: '#160f28' },
+            magic:  { bands: ['#0b0f2e', '#1c1b4a', '#3a2266', '#6a2f78', '#9c4a86'], star: '#e9d8ff', moon: '#f3e0ff', silhouette: '#080a1f' },
+            spring: { bands: ['#332c55', '#544a7d', '#8d6fa0', '#c79fc2', '#f0d9e6'], star: '#fff0f6', moon: '#ffe6f0', silhouette: '#2a2440' },
+            summer: { bands: ['#12163a', '#232a5c', '#33397a', '#4a4f92', '#7c7fbe'], star: '#dfe6ff', moon: '#eaf0ff', silhouette: '#0d1026' },
+            pastel: { bands: ['#3a2f52', '#5c4a72', '#8d6f92', '#c79fb2', '#f0dce0'], star: '#fff3f6', moon: '#ffe9ef', silhouette: '#2a2038' }
+        };
+
+        function drawPixelSky(paletteKey) {
+            const canvas = document.getElementById('pixel-bg-canvas');
+            if (!canvas) return;
+            const palette = PIXEL_BG_PALETTES[paletteKey] || PIXEL_BG_PALETTES.orange;
+
+            const W = 64;
+            const H = Math.max(24, Math.round(W / (window.innerWidth / window.innerHeight)));
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+
+            // 帯グラデーション（ドット絵らしく5段階の水平バンド）
+            const bandH = H / palette.bands.length;
+            palette.bands.forEach((color, i) => {
+                ctx.fillStyle = color;
+                ctx.fillRect(0, Math.floor(i * bandH), W, Math.ceil(bandH) + 1);
+            });
+
+            // 星（上部2/3にランダムなドット）
+            const starCount = Math.floor(W * H * 0.05);
+            for (let i = 0; i < starCount; i++) {
+                const sx = Math.floor(Math.random() * W);
+                const sy = Math.floor(Math.random() * H * 0.62);
+                ctx.globalAlpha = 0.35 + Math.random() * 0.65;
+                ctx.fillStyle = palette.star;
+                ctx.fillRect(sx, sy, 1, 1);
+            }
+            ctx.globalAlpha = 1;
+
+            // 月/夕日（小さな円形ブロブ）
+            const moonX = Math.floor(W * (0.72 + Math.random() * 0.14));
+            const moonY = Math.floor(H * (0.18 + Math.random() * 0.12));
+            const moonR = 2;
+            ctx.fillStyle = palette.moon;
+            for (let yy = -moonR; yy <= moonR; yy++) {
+                for (let xx = -moonR; xx <= moonR; xx++) {
+                    if (xx * xx + yy * yy <= moonR * moonR + 1) {
+                        ctx.fillRect(moonX + xx, moonY + yy, 1, 1);
+                    }
+                }
+            }
+
+            // 遠景シルエット（下部に街の稜線をイメージしたギザギザ）
+            const silhouetteBaseY = Math.floor(H * 0.86);
+            ctx.fillStyle = palette.silhouette;
+            let x = 0;
+            while (x < W) {
+                const w = 2 + Math.floor(Math.random() * 4);
+                const h = 1 + Math.floor(Math.random() * (H * 0.14));
+                ctx.fillRect(x, silhouetteBaseY - h, w, h + (H - silhouetteBaseY));
+                x += w;
+            }
+        }
+
+        let currentSeason = 'spring'; 
+
+        let isPaused = false;
+        let tickTimeoutId = null;
+
+        // --- 🌗 昼夜サイクル ---
+        let dayTime = 0.25;          // 0-1 (0=深夜, 0.25=朝, 0.5=正午, 0.75=夕方)
+        const DAY_LENGTH_MS = 60000; // 現実60秒で昼夜1サイクル ＝ ゲーム内1年
+        let dayCount = 1;
+        let sunMoonGroup = null, sunMesh = null, moonMesh = null, starField = null;
+
+        // --- ☔ 天候 ---
+        const WEATHERS = ['clear', 'rain', 'snow', 'fog'];
+        let currentWeather = 'clear';
+        let weatherOverrideTimer = null; // ランダムイベントによる一時上書き
+
+        // --- 🎵 サウンド ---
+        let soundOn = false;
+        let soundReady = false;
+        let padSynth = null, pluckSynth = null, bassSynth = null, ambientLoop = null;
+
+        // --- 🎯 プレイヤーからのリクエスト ---
+        let requestMode = false;
+        let requestMarker = null;
+
+        // --- 🏙️ 街の名前・活気度・歴史 ---
+        let cityName = "";
+        let cityHistory = []; // セッション内のみ保持（保存はしない）
+        let vibrancyScore = 0;
+        let vibrancyTierIdx = 0;
+        const VIBRANCY_TIERS = [
+            { label: '村', threshold: 0, color: '#a5d8ff' },
+            { label: '町', threshold: 40, color: '#7bed9f' },
+            { label: '市', threshold: 120, color: '#ffd166' },
+            { label: '大都市', threshold: 260, color: '#ff9f43' },
+            { label: 'メガロポリス', threshold: 450, color: '#ff6b81' }
+        ];
+
+        // --- 🏆 レベル上限撤廃 & 称号システム（〜99999） ---
+        const LEVEL_CAP = 99999;
+        const LEVEL_TITLES = [
+            { min: 0,     title: '名もなき集落' },
+            { min: 5,     title: '開拓の村' },
+            { min: 15,    title: 'のどかな町' },
+            { min: 30,    title: '発展する町' },
+            { min: 60,    title: '賑わいの都市' },
+            { min: 120,   title: '大都会' },
+            { min: 250,   title: '超高層都市' },
+            { min: 500,   title: '未来都市' },
+            { min: 1000,  title: '惑星首都' },
+            { min: 3000,  title: '星系ハブシティ' },
+            { min: 10000, title: '銀河連邦の要衝' },
+            { min: 40000, title: '銀河の帝都' }
+        ];
+        function generateLevelTitle(level) {
+            let title = LEVEL_TITLES[0].title;
+            for (const t of LEVEL_TITLES) {
+                if (level >= t.min) title = t.title; else break;
+            }
+            return title;
+        }
+
+        const CITY_NAME_PARTS_A = ['ミナト', 'ソラ', 'ヒカリ', 'カゼ', 'ツキ', 'ホシ', 'ユメ', 'アサ', 'ミドリ', 'ナギサ'];
+        const CITY_NAME_PARTS_B = ['ヶ丘', '台', '新都', 'ポート', 'シティ', '町', 'ヒルズ', '園', 'テラス', 'ベイ'];
+
+        // --- 👷 作業員プロフィール ---
+        const WORKER_NAMES = ['カツヤ', 'リョウ', 'ハルト', 'ミナ', 'サキ', 'タクミ', 'アオイ', 'ケンタ', 'ユイ', 'ダイ'];
+        const WORKER_ROLES = ['現場監督', '大工', '電気工', '内装士', '重機オペレーター', '測量士'];
+        const WORKER_QUIRKS = [
+            '朝いちばんのコーヒーは絶対に缶コーヒー。',
+            '休憩中はいつも鼻歌で古い歌謡曲を歌っている。',
+            '実は前の現場で猫に懐かれすぎて有名だった。',
+            '図面を見なくても大体の寸法が分かる自信がある。',
+            'ヘルメットに小さなステッカーをこっそり貼っている。',
+            '雨の日の工事現場のにおいが妙に好き。',
+            '休日は自分の家のDIYばかりしている。',
+            '実はこの街の完成予想図を密かにノートに描いている。'
+        ];
+
+        // --- 🚶 歩行者（NPC）プロフィール ---
+        const PEDESTRIAN_NAMES = ['ユカリ', 'ソウタ', 'マヒロ', 'リンカ', 'ハヤテ', 'ノゾミ', 'コウ', 'アカリ', 'シュン', 'マイ', 'レン', 'サヤ'];
+        const PEDESTRIAN_JOBS = ['大学生', 'パン屋の店員', '会社員', 'イラストレーター', '花屋の店主', '郵便配達員', 'カフェ店員', '写真家', '図書館司書', 'ランニング中の人', '獣医師', 'フリーランス'];
+        const PEDESTRIAN_COMMENTS = [
+            'この街の坂道、実はちょっとお気に入りなんです。',
+            '最近できた建物、気になってるんですよね。',
+            '今日はいい天気で気分がいいです。',
+            '実はこの近くに引っ越してきたばかりで。',
+            '休みの日はこのあたりを散歩するのが好きです。',
+            '夜のこの街の明かり、きれいですよね。',
+            'あそこの新しい建物、中はどうなってるんだろう。',
+            '猫を見かけると、つい立ち止まっちゃいます。',
+            '駅前の再開発、ちょっと楽しみにしてます。',
+            'この時間の空気、なんだか好きなんですよね。'
+        ];
+
+        // --- ✈️ 飛行物体プロフィール ---
+        const FLYING_NAMES = {
+            paper_plane: ['ゆめのつばさ号', 'かぜまかせ号', 'おりがみジェットI', 'しろい未来号'],
+            airliner: ['ソラミチ航空021便', 'ホシカゼ航空480便', 'ハルカ航空113便', 'ミナト航空007便'],
+            helicopter: ['取材ヘリ「まなざし」', '救急ヘリ「ひばり」', '報道ヘリ「かなた」'],
+            bird: ['ツバメの群れ', 'ヒヨドリの一団', '渡り鳥の隊列', 'スズメの群れ'],
+            ufo: ['未確認飛行物体X', '謎の発光体UMA-7']
+        };
+        const FLYING_COMMENTS = {
+            paper_plane: '誰かの願いを乗せて飛んでいるのかもしれません。',
+            airliner: '定期便として、この街の空を毎日通過しています。',
+            helicopter: '低空を旋回しながら街のようすを見守っています。',
+            bird: '季節の変わり目になるとよく群れを見かけます。',
+            ufo: '目撃情報はあるものの、正体は誰も知りません……。'
+        };
+
+        // --- ☠️ ディストピアモード：野生動物・イベント・風化演出データ ---
+        const WILD_ANIMAL_TYPES = [
+            { type: 'deer',  color: 0x9c7a52, size: 1.0,  comment: '静かにこの街の跡を歩いている。' },
+            { type: 'fox',   color: 0xd67a3c, size: 0.75, comment: '誰もいない路地を、迷いなく駆け抜けていく。' },
+            { type: 'crow',  color: 0x2b2b2b, size: 0.6,  comment: '崩れた屋根の上で、じっとこちらを見ている。' },
+            { type: 'dog',   color: 0xb0a68f, size: 0.85, comment: 'かつて誰かに飼われていたのかもしれない。' }
+        ];
+        const DYSTOPIA_EVENTS = [
+            { name: '蔦が石段を覆った', desc: '' },
+            { name: 'カラスの声が響いた', desc: '' },
+            { name: '風が砂を運んでいる', desc: '' },
+            { name: 'どこかで扉が軋んだ', desc: '' },
+            { name: '誰もいない部屋に、光だけが差した', desc: '' },
+            { name: '乾いた風が、街の輪郭をなぞっていく', desc: '' }
+        ];
+        const DECAY_STAGE_TINTS = [null, 0x6b7a55, 0x8a8378, 0xa88f6a, null];
+
+        // --- 🏢 建物ストーリー ---
+        const BUILDING_FLAVORS = {
+            residential: [
+                'ベランダに小さな家庭菜園があるらしい。',
+                '夜になると窓の明かりが暖かく灯る。',
+                '一階の掲示板に古い回覧板が貼られている。',
+                '屋上で誰かが洗濯物を干している音がする。'
+            ],
+            commercial: [
+                '一階には小さな喫茶店が入っているという噂。',
+                '看板の電飾が夜になると賑やかに光る。',
+                '開店前のシャッターに落書きアートがある。',
+                '週末だけ屋台が出るらしい。'
+            ],
+            industrial: [
+                '朝早くからトラックの出入りがある。',
+                '換気口から金属を削るような音が聞こえる。',
+                '倉庫の隅に古い機材が積まれている。',
+                '夜勤明けの作業員がよく外で伸びをしている。'
+            ]
+        };
+
+        // --- 🎉 ランダムイベント ---
+        const RANDOM_EVENTS = [
+            { name: '商店街の小さな祭り', desc: 'ねこたちが集まって賑わっています。', type: 'festival' },
+            { name: 'にわか雨', desc: 'しばらく天気が崩れそうです。', type: 'rain_burst' },
+            { name: '粉雪がちらつく', desc: '街が少し白く染まります。', type: 'snow_burst' },
+            { name: 'UFOらしき光が目撃される', desc: '街の上空を何かが横切った……。', type: 'ufo' },
+            { name: '新しい入居者があいさつ回り', desc: '街に新しい住人が増えたようです。', type: 'newcomer' },
+            { name: '打ち上げ花火のリハーサル', desc: '遠くで小さな光が弾けています。', type: 'fireworks' },
+            { name: '朝霧が街を包む', desc: '視界がぼんやりとしています。', type: 'fog_burst' }
+        ];
+
+        // 猫プロフィールの大幅拡張データバンク
+        const CAT_NAMES = [
+            'タマ', 'ミケ', 'ジジ', 'コテツ', 'クロ', 'シロ', 'モモ', 'サクラ', 'レオ', 'ルナ', 
+            'シャルル', 'おもち', 'きなこ', 'だいふく', 'ちくわ', 'むぎ', 'ぽんず', 'マロン', 'ココア'
+        ];
+        const CAT_BREEDS = [
+            '三毛猫（ポピュラー）', '黒猫（神秘的）', '白猫（高貴）', '茶トラ（やんちゃ）', 'サバトラ（知的）',
+            'シャム風（気品）', 'ハチワレ（愛嬌）', 'サビ猫（芸術的）', 'スコティッシュ（のんびり）'
+        ];
+        const CAT_PLACES = [
+            'MEGAtowerのヘリポート', '地下の温かい配管の上', '夕日の見える屋根', 'ローカル線の車窓', '公園の池のほとり',
+            'ホログラムツリーの根元', '工事用のショベルカーの座席', '一番高いビルのガラス窓のヘリ', 'アバターの後ろを追う道中'
+        ];
+        const CAT_INFOS = [
+            'お尻をふりふりしてからジャンプするのが得意。',
+            '地下鉄の音が聞こえると、一緒に喉をゴロゴロ鳴らす。',
+            '紙飛行機をライバル視しており、飛び立つたびに目で追いかける。',
+            'ヘリコプターのプロペラを目で追うのが日課。目が回る。',
+            '実はこの都市開発プロジェクトを影で動かしている本当の黒幕。',
+            '地下の配管が地上に露出していないかパトロールしている。',
+            '20回以上開拓されたランドマークで、妖精と交信したことがある。',
+            'アバターが道を切り開く瞬間、小さく拍手を送っている。',
+            'お昼寝の時間が一日の8割。残りの2割はごはん。',
+            '季節によって背中の毛並みが微妙に桜模様に見えるらしい。',
+            '街のネオンライトに照らされるのが好き。自分が主役だと思っている。',
+            'ちゅ〜るの夢を見ている時は、絶対にピクリとも動かない。'
+        ];
+
+        const colors = {
+            ground: 0x1f2330,
+            road: 0x363d4e,
+            site: 0xe65c00,
+            wood: 0x54361c,
+            leaf: {
+                spring: 0xffb8b8,  
+                autumn: 0xd35400,  
+                winter: 0xdfe6e9   
+            },
+            water: {
+                spring: 0x0c7db3,
+                autumn: 0x0a3d62,
+                winter: 0x74b9ff
+            },
+            zones: {
+                residential: [0xdedede, 0xf3a683, 0xf7d794, 0x778beb, 0xeccc68],
+                commercial: [0x2f3542, 0x57606f, 0x341f97, 0x1e272e, 0xdcdde1],
+                industrial: [0x7f8c8d, 0x95a5a6, 0xbdc3c7, 0x2c3e50, 0xd1ccc0]
+            }
+        };
+
+        let animators = [];
+        
+        let flyingObjects = []; 
+        
+        let workers = [];  
+        let animals = [];  
+        let pedestrians = [];
+        let initialAnimalCount = 10;
+        let initialPedestrianCount = 6;
+
+        // --- ☠️ ディストピアモード ---
+        let dystopiaMode = false;
+        let dystopiaEnded = false;
+        let dystopiaStartTime = 0;
+        let dystopiaDesertLevel = 0; // 0..1
+        let DYSTOPIA_AUTO_TRIGGER_YEAR = 800 + Math.floor(Math.random() * 400);
+        let wildAnimals = [];
+        let catDecayTimer = null;
+        let flyingDecayTimer = null;
+        let dustParticlesApplied = false;
+        const DYSTOPIA_FOG_COLOR = new THREE.Color(0x6b5d4f);
+        let maxWorkersCount = 1;
+
+        let particleSystem = null;
+        let rainSystem = null;
+        const PARTICLE_COUNT = 200;
+        let roadGrids = []; 
+        let treeClusters = [];
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x4a3b5f, 0.010);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 150);
+            camera.position.set(20, 18, 24);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05;
+            controls.minDistance = 6;
+            controls.maxDistance = 80;
+            
+            controls.addEventListener('start', () => {
+                if (cameraMode === 'auto') setCameraMode('free');
+            });
+
+            // 🌟 夜景を彩るポストプロセッシング（Bloom）
+            composer = new THREE.EffectComposer(renderer);
+            const renderPass = new THREE.RenderPass(scene, camera);
+            composer.addPass(renderPass);
+            bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                0.75,  // strength
+                0.4,   // radius
+                0.42   // threshold（発光素材・ライトのみを選択的に滲ませる）
+            );
+            composer.addPass(bloomPass);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            renderer.domElement.addEventListener('pointerdown', onDocumentPointerDown, false);
+
+            const ambientLight = new THREE.AmbientLight(0xffecd2, 0.45);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffaa44, 1.4);
+            dirLight.position.set(-45, 20, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.bias = -0.0003;
+            scene.add(dirLight);
+
+            const hemiLight = new THREE.HemisphereLight(0xff9f43, 0x5f27cd, 0.5);
+            hemiLight.position.set(0, 50, 0);
+            scene.add(hemiLight);
+
+            window.dirLightRef = dirLight;
+            window.ambientLightRef = ambientLight;
+            window.hemiLightRef = hemiLight;
+            setupDayNightSystem();
+            dayTimeOffset = Date.now();
+
+            drawPixelSky(currentTheme);
+
+            cityName = generateCityName();
+            document.getElementById('city-name-val').innerText = cityName;
+
+            buildScene();
+
+            window.addEventListener('resize', onWindowResize);
+            setupUI();
+            setupSoundSystem();
+            animate();
+            tick();
+            scheduleNextEvent();
+        }
+
+        function buildScene() {
+            for (let key in activeAssets) {
+                if (activeAssets[key]) {
+                    scene.remove(activeAssets[key]);
+                }
+            }
+            activeAssets = {};
+            animators = [];
+            roadGrids = [];
+            treeClusters = [];
+
+            if (requestMarker) { scene.remove(requestMarker); requestMarker = null; }
+
+            flyingObjects.forEach(f => {
+                if (f.mesh) scene.remove(f.mesh);
+            });
+            flyingObjects = [];
+
+            workers.forEach(w => { if (w.group) scene.remove(w.group); });
+            workers = [];
+            animals.forEach(a => { if (a.mesh) scene.remove(a.mesh); });
+            animals = [];
+            pedestrians.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+            pedestrians = [];
+            wildAnimals.forEach(a => { if (a.mesh) scene.remove(a.mesh); });
+            wildAnimals = [];
+
+            const toRemove = [];
+            scene.traverse((object) => {
+                let protectedObj = (object === sunMoonGroup || object === starField);
+                if (!protectedObj) {
+                    let p = object.parent;
+                    while (p) { if (p === sunMoonGroup) { protectedObj = true; break; } p = p.parent; }
+                }
+                if (object !== scene && object !== camera && !object.isLight &&
+                    object.name !== "OrbitControls" && !protectedObj) {
+                    toRemove.push(object);
+                }
+            });
+            toRemove.forEach(obj => { if (obj.parent) obj.parent.remove(obj); });
+
+            gridData = {};
+            createBaseGrid();
+
+            for (let i = 0; i < maxWorkersCount; i++) {
+                createWorkerAvatar(i);
+            }
+
+            spawnAnimals(initialAnimalCount);
+            spawnPedestrians(initialPedestrianCount);
+
+            if (particleSystem) { scene.remove(particleSystem); particleSystem = null; }
+            if (rainSystem) { scene.remove(rainSystem); rainSystem = null; }
+            createWeatherParticles();
+
+            vibrancyScore = 0;
+            vibrancyTierIdx = 0;
+            updateVibrancyUI();
+            cityPopulation = 0;
+            updateCityPopulation();
+
+            spawnAllFlyingObjects();
+
+            workers.forEach(w => {
+                developCell(w.pos.x, w.pos.z);
+            });
+        }
+
+        // --- 地面グリッド ---
+        function createBaseGrid() {
+            const outerGeo = new THREE.BoxGeometry(CELL_SIZE, 0.1, CELL_SIZE);
+            const innerGeo = new THREE.BoxGeometry(CELL_SIZE - 0.15, 0.12, CELL_SIZE - 0.15);
+            
+            const limit = Math.floor(GRID_SIZE / 2);
+            for (let x = -limit; x <= limit; x++) {
+                for (let z = -limit; z <= limit; z++) {
+                    const group = new THREE.Group();
+                    group.position.set(x * CELL_SIZE, -0.05, z * CELL_SIZE);
+
+                    const outerMat = new THREE.MeshStandardMaterial({ color: 0x11131c, roughness: 0.95 });
+                    const outer = new THREE.Mesh(outerGeo, outerMat);
+                    outer.receiveShadow = true;
+                    group.add(outer);
+
+                    const innerMat = new THREE.MeshStandardMaterial({ color: colors.ground, roughness: 0.8 });
+                    const inner = new THREE.Mesh(innerGeo, innerMat);
+                    inner.receiveShadow = true;
+                    group.add(inner);
+
+                    group.name = "GridCell";
+                    group.userData = { gx: x, gz: z };
+                    scene.add(group);
+                    
+                    const key = `${x},${z}`;
+                    gridData[key] = { level: 0, mesh: inner, type: 'empty', visits: 0, isLandmark: false, builtAt: null, flavor: null, decayStage: 0, decayVisits: 0 };
+                    activeAssets[`grid_${key}`] = group; 
+                }
+            }
+        }
+
+
+        // --- アバター（作業員） ---
+        function createWorkerAvatar(index) {
+            const group = new THREE.Group();
+            const charProj = new THREE.Group();
+            
+            const bodyGeo = new THREE.CylinderGeometry(0.35, 0.4, 0.65, 8);
+            const bodyColors = [0xff6b00, 0x10ac84, 0x2e86de, 0x9b59b6];
+            const activeColor = bodyColors[index % bodyColors.length];
+            const bodyMat = new THREE.MeshStandardMaterial({ color: activeColor, roughness: 0.5 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.35;
+            body.castShadow = true;
+            charProj.add(body);
+
+            const stripeGeo = new THREE.CylinderGeometry(0.37, 0.42, 0.08, 8);
+            const stripeMat = new THREE.MeshStandardMaterial({ color: 0xffd200, emissive: 0xffd200, emissiveIntensity: 0.3 });
+            const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+            stripe.position.y = 0.42;
+            charProj.add(stripe);
+
+            const headGeo = new THREE.SphereGeometry(0.34, 16, 16);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.6 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 0.88;
+            head.castShadow = true;
+            charProj.add(head);
+
+            const helmetGeo = new THREE.SphereGeometry(0.36, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+            const helmetMat = new THREE.MeshStandardMaterial({ color: 0xffd200, roughness: 0.3 });
+            const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+            helmet.position.y = 0.92;
+            helmet.scale.set(1.05, 1.05, 1.05);
+            helmet.castShadow = true;
+            charProj.add(helmet);
+
+            const brimGeo = new THREE.BoxGeometry(0.55, 0.06, 0.25);
+            const brim = new THREE.Mesh(brimGeo, helmetMat);
+            brim.position.set(0, 0.92, 0.25);
+            charProj.add(brim);
+
+            const legGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.22, 8);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x222f3e });
+            
+            const leftLeg = new THREE.Mesh(legGeo, legMat);
+            leftLeg.position.set(-0.16, 0.11, 0);
+            leftLeg.castShadow = true;
+            charProj.add(leftLeg);
+
+            const rightLeg = new THREE.Mesh(legGeo, legMat);
+            rightLeg.position.set(0.16, 0.11, 0);
+            rightLeg.castShadow = true;
+            charProj.add(rightLeg);
+
+            group.add(charProj);
+
+            const limit = Math.floor(GRID_SIZE / 4);
+            const rx = Math.floor((Math.random() * 2 - 1) * limit);
+            const rz = Math.floor((Math.random() * 2 - 1) * limit);
+
+            group.position.set(rx * CELL_SIZE, 0, rz * CELL_SIZE);
+            group.name = "WorkerGroup";
+
+            const profile = {
+                name: WORKER_NAMES[Math.floor(Math.random() * WORKER_NAMES.length)],
+                role: WORKER_ROLES[Math.floor(Math.random() * WORKER_ROLES.length)],
+                years: Math.floor(Math.random() * 15) + 1,
+                quirk: WORKER_QUIRKS[Math.floor(Math.random() * WORKER_QUIRKS.length)]
+            };
+            group.userData = { profile: profile };
+
+            scene.add(group);
+
+            workers.push({
+                group: group,
+                charProj: charProj,
+                pos: { x: rx, z: rz },
+                isMoving: false,
+                requestTarget: null,
+                profile: profile
+            });
+        }
+
+        // --- 移動アニメーション ---
+        function moveWorker(worker, dx, dz) {
+            if (worker.isMoving || isPaused) return; 
+            worker.isMoving = true;
+
+            const startPos = { x: worker.group.position.x, z: worker.group.position.z };
+            const endPos = { x: startPos.x + dx * CELL_SIZE, z: startPos.z + dz * CELL_SIZE };
+            const animTime = moveDelay * 0.85;
+
+            const angle = Math.atan2(dx, dz);
+            worker.group.rotation.y = angle;
+
+            new TWEEN.Tween({ progress: 0 })
+                .to({ progress: 1 }, animTime)
+                .onUpdate((obj) => {
+                    const t = obj.progress;
+                    worker.group.position.x = THREE.MathUtils.lerp(startPos.x, endPos.x, t);
+                    worker.group.position.z = THREE.MathUtils.lerp(startPos.z, endPos.z, t);
+
+                    worker.group.position.y = Math.abs(Math.sin(t * Math.PI * 2)) * 0.22;
+                    worker.charProj.children[5].rotation.x = Math.sin(t * Math.PI * 4) * 0.55; 
+                    worker.charProj.children[6].rotation.x = -Math.sin(t * Math.PI * 4) * 0.55; 
+                })
+                .onComplete(() => {
+                    worker.group.position.set(endPos.x, 0, endPos.z);
+                    worker.group.position.y = 0;
+                    worker.charProj.children[5].rotation.x = 0;
+                    worker.charProj.children[6].rotation.x = 0;
+
+                    worker.pos.x += dx;
+                    worker.pos.z += dz;
+                    worker.isMoving = false;
+
+                    developCell(worker.pos.x, worker.pos.z);
+                })
+                .start();
+        }
+
+        // --- 街の発展ロジック（ランドマーク判定を統合） ---
+        function developCell(cx, cz) {
+            const limit = Math.floor(GRID_SIZE / 2);
+            if (Math.abs(cx) > limit || Math.abs(cz) > limit) return;
+
+            const key = `${cx},${cz}`;
+            const data = gridData[key];
+            if (!data) return;
+
+            data.visits++; // 通過回数を加算
+
+            const wx = cx * CELL_SIZE;
+            const wz = cz * CELL_SIZE;
+
+            // 🌟 20回以上通過された場合、特別なランドマークに強制アップグレード
+            if (data.visits >= 20 && !data.isLandmark) {
+                createLandmark(wx, wz, key);
+                return;
+            }
+
+            // ランドマーク化されたマスは通常のアップグレード工程をバイパス
+            if (data.isLandmark) {
+                // すでにランドマークの場合は周囲へのスパークリアクションのみ
+                createSparks(wx, 1.5, wz, 0x00ffcc);
+                return;
+            }
+
+            data.level++;
+
+            if (data.level === 1) {
+                data.mesh.material.color.setHex(colors.road);
+                data.builtAt = dayCount;
+                createConstructionSite(wx, wz, key);
+                developedCells++;
+                document.getElementById('stat-cells').innerText = developedCells;
+                
+                roadGrids.push({x: cx, z: cz});
+                spawnNaturalSurroundings(cx, cz);
+                
+                updateVibrancyUI();
+            } 
+            else if (data.level >= 2 && data.level <= 4) {
+                if (data.type === 'empty') {
+                    const types = ['residential', 'commercial', 'industrial'];
+                    data.type = types[Math.floor(Math.random() * types.length)];
+                    const flavors = BUILDING_FLAVORS[data.type];
+                    data.flavor = flavors[Math.floor(Math.random() * flavors.length)];
+                }
+                upgradeBuilding(wx, wz, key, data.level, data.type);
+            } 
+            else if (data.level >= 5) {
+                attemptMegaMerge(cx, cz);
+            }
+        }
+
+        // --- 🌟 エターナル・ランドマーク生成システム（20回通過した聖地） ---
+        function createLandmark(wx, wz, key) {
+            const visitedCount = gridData[key] ? gridData[key].visits : 0;
+            const builtOn = gridData[key] ? gridData[key].builtAt : dayCount;
+            clearAsset(key);
+            gridData[key].isLandmark = true;
+            gridData[key].level = 99; // 特別レベル
+
+            const landmarkGroup = new THREE.Group();
+            landmarkGroup.position.set(wx, 0, wz);
+            landmarkGroup.scale.set(0, 0, 0);
+            landmarkGroup.name = "LandmarkGroup";
+            landmarkGroup.userData = { key: key, visits: visitedCount, builtAt: builtOn };
+
+            // 土台
+            const baseGeo = new THREE.CylinderGeometry(0.9, 1.1, 0.35, 8);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x222f3e, metalness: 0.8, roughness: 0.2 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.175;
+            landmarkGroup.add(base);
+
+            // 未来的なホログラム・ツリーのクリスタル幹
+            const trunkGeo = new THREE.CylinderGeometry(0.08, 0.22, 1.8, 6);
+            const trunkMat = new THREE.MeshStandardMaterial({
+                color: 0x00ffcc,
+                emissive: 0x00a8ff,
+                emissiveIntensity: 0.8,
+                transparent: true,
+                opacity: 0.9,
+                roughness: 0.1
+            });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1.0;
+            landmarkGroup.add(trunk);
+
+            // 回転するネオンリング（浮遊感）
+            const ringGeo = new THREE.TorusGeometry(0.6, 0.05, 8, 24);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 1.6;
+            landmarkGroup.add(ring);
+
+            // ホログラム葉
+            const leafGeo = new THREE.IcosahedronGeometry(0.55, 1);
+            const leafMat = new THREE.MeshStandardMaterial({
+                color: 0x00ffcc,
+                emissive: 0x00ffcc,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 0.8,
+                wireframe: true
+            });
+            const leaf = new THREE.Mesh(leafGeo, leafMat);
+            leaf.position.y = 2.1;
+            landmarkGroup.add(leaf);
+
+            // 🌟 夜間照明システム：ランドマークは街で最も強く輝く
+            const landmarkLight = new THREE.PointLight(0x00ffcc, 1.6, 9, 2);
+            landmarkLight.position.y = 1.6;
+            landmarkGroup.add(landmarkLight);
+
+            scene.add(landmarkGroup);
+            activeAssets[key] = landmarkGroup;
+
+            totalLandmarks++;
+            document.getElementById('stat-landmarks').innerText = totalLandmarks;
+            updateVibrancyUI();
+            if (gridData[key]) gridData[key].population = 0;
+            updateCityPopulation();
+
+            // アニメーション登録（クリスタル葉の回転・浮遊リング・虹色に変化する光）
+            animators.push({
+                obj: landmarkGroup,
+                update: function(time) {
+                    if (isPaused) return;
+                    leaf.rotation.y = time * 0.001;
+                    ring.rotation.z = -time * 0.002;
+                    ring.position.y = 1.5 + Math.sin(time * 0.004) * 0.12;
+                    const hue = (time * 0.00006) % 1;
+                    landmarkLight.color.setHSL(hue, 0.9, 0.6);
+                }
+            });
+
+            new TWEEN.Tween(landmarkGroup.scale).to({ x: 1, y: 1, z: 1 }, 1200).easing(TWEEN.Easing.Elastic.Out).start();
+            createSparks(wx, 2.0, wz, 0x00ffcc);
+        }
+
+        // --- 工事現場 ---
+        function createConstructionSite(wx, wz, key) {
+            const siteGroup = new THREE.Group();
+            siteGroup.position.set(wx, 0, wz);
+            siteGroup.scale.set(0,0,0);
+
+            const barGeo = new THREE.BoxGeometry(CELL_SIZE * 0.7, 0.35, 0.05);
+            const barMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.6 });
+            const fence = new THREE.Mesh(barGeo, barMat);
+            fence.position.set(0, 0.17, -CELL_SIZE * 0.35);
+            fence.castShadow = true;
+            siteGroup.add(fence);
+
+            const lightGeo = new THREE.SphereGeometry(0.06, 8, 8);
+            const yellowLightMat = new THREE.MeshBasicMaterial({ color: 0xffb8b8 }); 
+            const redLightMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+
+            const leftLight = new THREE.Mesh(lightGeo, yellowLightMat);
+            leftLight.position.set(-CELL_SIZE * 0.25, 0.4, -CELL_SIZE * 0.35);
+            const rightLight = new THREE.Mesh(lightGeo, redLightMat);
+            rightLight.position.set(CELL_SIZE * 0.25, 0.4, -CELL_SIZE * 0.35);
+
+            siteGroup.add(leftLight);
+            siteGroup.add(rightLight);
+
+            animators.push({
+                obj: [leftLight, rightLight],
+                update: function(time) {
+                    if (isPaused) return;
+                    const blink = Math.floor(time / 200) % 2 === 0;
+                    leftLight.visible = blink;
+                    rightLight.visible = !blink;
+                }
+            });
+
+            const excavator = new THREE.Group();
+            excavator.position.set(0.2, 0, 0.1);
+
+            const baseGeo = new THREE.BoxGeometry(0.5, 0.15, 0.4);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x34495e, roughness: 0.8 });
+            const excBase = new THREE.Mesh(baseGeo, baseMat);
+            excBase.position.y = 0.075;
+            excBase.castShadow = true;
+            excavator.add(excBase);
+
+            const cabinGeo = new THREE.BoxGeometry(0.35, 0.3, 0.3);
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0xf39c12, roughness: 0.4 });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(-0.05, 0.25, 0);
+            cabin.castShadow = true;
+            excavator.add(cabin);
+
+            const armGroup = new THREE.Group();
+            armGroup.position.set(0.1, 0.25, 0);
+
+            const boomGeo = new THREE.BoxGeometry(0.35, 0.08, 0.08);
+            const boom = new THREE.Mesh(boomGeo, cabinMat);
+            boom.position.x = 0.15;
+            boom.rotation.z = Math.PI / 6;
+            boom.castShadow = true;
+            armGroup.add(boom);
+
+            const bucketGeo = new THREE.BoxGeometry(0.15, 0.12, 0.12);
+            const bucketMat = new THREE.MeshStandardMaterial({ color: 0x7f8c8d });
+            const bucket = new THREE.Mesh(bucketGeo, bucketMat);
+            bucket.position.set(0.32, 0.1, 0);
+            bucket.castShadow = true;
+            armGroup.add(bucket);
+
+            excavator.add(armGroup);
+            siteGroup.add(excavator);
+
+            animators.push({
+                obj: armGroup,
+                update: function(time) {
+                    if (isPaused) return;
+                    armGroup.rotation.z = Math.sin(time * 0.0035) * 0.3;
+                }
+            });
+
+            scene.add(siteGroup);
+            activeAssets[key] = siteGroup;
+
+            new TWEEN.Tween(siteGroup.scale).to({ x: 1, y: 1, z: 1 }, 500).easing(TWEEN.Easing.Back.Out).start();
+        }
+
+        // --- 通常の建物 ---
+        function upgradeBuilding(wx, wz, key, level, type) {
+            clearAsset(key);
+
+            const buildGroup = new THREE.Group();
+            buildGroup.name = "BuildingGroup";
+            buildGroup.userData = { key: key };
+            buildGroup.position.set(wx, 0, wz);
+            buildGroup.scale.set(0,0,0);
+
+            const scaleFactor = 0.6 + Math.random() * 1.3; 
+            if (gridData[key]) {
+                gridData[key].sizeScale = scaleFactor;
+                gridData[key].population = computePopulation(level, scaleFactor, false, false);
+            }
+            const buildHeight = (level - 1) * 1.1 * scaleFactor; 
+
+            const colorPalette = colors.zones[type] || colors.zones.residential;
+            const primaryColor = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+
+            const baseColors = [0x3d3d3d, 0x535c68, 0x2c3e50, 0x7f8c8d];
+            const baseColor = baseColors[Math.floor(Math.random() * baseColors.length)];
+            const baseGeo = new THREE.BoxGeometry(1.4, 0.25, 1.4);
+            const baseMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.6 });
+            const lobby = new THREE.Mesh(baseGeo, baseMat);
+            lobby.position.y = 0.125;
+            lobby.castShadow = true;
+            buildGroup.add(lobby);
+
+            const designPattern = Math.random();
+
+            if (designPattern < 0.35 && scaleFactor < 1.0) {
+                const condoGeo = new THREE.BoxGeometry(1.3, buildHeight, 1.3);
+                const condoMat = new THREE.MeshStandardMaterial({ color: primaryColor, roughness: 0.5 });
+                const mainCondo = new THREE.Mesh(condoGeo, condoMat);
+                mainCondo.position.y = 0.25 + (buildHeight / 2);
+                mainCondo.castShadow = true;
+                buildGroup.add(mainCondo);
+
+                const roofGeo = new THREE.BoxGeometry(0.8, 0.25, 0.8);
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0x3d3d3d });
+                const roof = new THREE.Mesh(roofGeo, roofMat);
+                roof.position.set(0, 0.25 + buildHeight + 0.125, 0);
+                buildGroup.add(roof);
+
+                const bushGeo = new THREE.BoxGeometry(0.3, 0.2, 0.3);
+                const bushMat = new THREE.MeshStandardMaterial({ color: 0x2ed573, roughness: 0.9 });
+                const bush = new THREE.Mesh(bushGeo, bushMat);
+                bush.position.set(0.3, 0.25 + buildHeight + 0.1, 0.3);
+                buildGroup.add(bush);
+            } 
+            else {
+                const bodyGeo = new THREE.BoxGeometry(1.2, buildHeight, 1.2);
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: primaryColor,
+                    roughness: 0.45,
+                    metalness: 0.15
+                });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 0.25 + (buildHeight / 2);
+                body.castShadow = true;
+                body.receiveShadow = true;
+                buildGroup.add(body);
+            }
+
+            const windowGroup = new THREE.Group();
+            windowGroup.position.y = 0.25;
+
+            const winMat = new THREE.MeshStandardMaterial({
+                color: 0xfff275,
+                emissive: 0xfff275,
+                emissiveIntensity: 0.75,
+                roughness: 0.1
+            });
+            
+            const floors = Math.max(1, Math.round(level * scaleFactor));
+            const winsPerFloor = 2;
+            for (let f = 0; f < floors; f++) {
+                const fy = 0.2 + (f * (buildHeight / floors)) + 0.2;
+                for (let w = 0; w < winsPerFloor; w++) {
+                    const wxPos = -0.35 + (w * 0.7);
+                    const directions = [
+                        {x: wxPos, z: 0.61, rx: 0, rz: 0}, 
+                        {x: wxPos, z: -0.61, rx: 0, rz: 0}, 
+                        {x: 0.61, z: wxPos, rx: 0, rz: Math.PI / 2}, 
+                        {x: -0.61, z: wxPos, rx: 0, rz: Math.PI / 2} 
+                    ];
+
+                    directions.forEach(d => {
+                        const winUnitGeo = new THREE.BoxGeometry(0.2, 0.25, 0.02);
+                        const winUnit = new THREE.Mesh(winUnitGeo, winMat);
+                        winUnit.position.set(d.x, fy, d.z);
+                        if (d.rz !== 0) winUnit.rotation.y = Math.PI / 2;
+                        windowGroup.add(winUnit);
+                    });
+                }
+            }
+            buildGroup.add(windowGroup);
+
+            // 🌟 夜間照明システム：レベルが高い建物ほど強く明るく灯る
+            if (level >= 3) {
+                const typeLightColors = { residential: 0xffcf8a, commercial: 0x66f0ff, industrial: 0xffa552 };
+                const lightColor = typeLightColors[type] || 0xffe9c2;
+                const lightIntensity = level >= 4 ? 0.9 : 0.5;
+                const bLight = new THREE.PointLight(lightColor, lightIntensity, 5.5 + level * 0.6, 2);
+                bLight.position.set(0, buildHeight * 0.6 + 0.4, 0);
+                buildGroup.add(bLight);
+            }
+
+            scene.add(buildGroup);
+            activeAssets[key] = buildGroup;
+            totalBuildings++;
+            document.getElementById('stat-builds').innerText = totalBuildings;
+            updateVibrancyUI();
+            updateCityPopulation();
+
+            new TWEEN.Tween(buildGroup.scale).to({ x: 1, y: 1, z: 1 }, 700).easing(TWEEN.Easing.Elastic.Out).start();
+            createSparks(wx, buildHeight / 2, wz, primaryColor);
+        }
+
+        // --- 🌟 【大幅リデザイン】明るく超洗練された新MEGAtower ---
+        function attemptMegaMerge(cx, cz) {
+            const offsets = [
+                {x: 0, z: 0}, {x: 1, z: 0}, {x: 0, z: 1}, {x: 1, z: 1}
+            ];
+
+            let canMerge = true;
+            offsets.forEach(offset => {
+                const nx = cx + offset.x;
+                const nz = cz + offset.z;
+                const key = `${nx},${nz}`;
+                
+                // ランドマーク化したエリアはメガ合併させない
+                if (!gridData[key] || gridData[key].level < 1 || gridData[key].level === -1 || gridData[key].isLandmark) {
+                    canMerge = false;
+                }
+            });
+
+            if (!canMerge) {
+                const centerK = `${cx},${cz}`;
+                if (!gridData[centerK].isLandmark) {
+                    upgradeBuilding(cx * CELL_SIZE, cz * CELL_SIZE, centerK, 5, gridData[centerK].type);
+                }
+                return;
+            }
+
+            offsets.forEach(offset => {
+                const nx = cx + offset.x;
+                const nz = cz + offset.z;
+                const key = `${nx},${nz}`;
+                clearAsset(key);
+                gridData[key].level = -2; 
+            });
+
+            const centerX = (cx + 0.5) * CELL_SIZE;
+            const centerZ = (cz + 0.5) * CELL_SIZE;
+
+            const megaGroup = new THREE.Group();
+            megaGroup.position.set(centerX, 0, centerZ);
+            megaGroup.scale.set(0,0,0);
+            megaGroup.name = "BuildingGroup";
+            megaGroup.userData = { key: `${cx},${cz}`, isMega: true, builtAt: dayCount };
+
+            // 高さをよりダイナミックにランダム化（6.5 〜 12.0）
+            const mHeight = 6.5 + Math.random() * 5.5; 
+            
+            const podiumGeo = new THREE.BoxGeometry(CELL_SIZE * 1.6, 0.4, CELL_SIZE * 1.6);
+            const podiumMat = new THREE.MeshStandardMaterial({ color: 0x3a3f50, roughness: 0.5 });
+            const podium = new THREE.Mesh(podiumGeo, podiumMat);
+            podium.position.y = 0.2;
+            megaGroup.add(podium);
+
+            // 🌟 極めて明るく透明感のある未来調テーマカラーパレット
+            const themeColors = [
+                { frame: 0x8a8f99, glass: 0x9fc4e0, emissive: 0xcfe3f2 }, // スチール＆ブルーガラス
+                { frame: 0xaea58f, glass: 0xcf9f5c, emissive: 0xffce8a }, // コンクリート＆ブロンズガラス
+                { frame: 0x4a4d52, glass: 0x5f8f8a, emissive: 0x9fd9d0 }  // ダークグラナイト＆ティールガラス
+            ];
+            const activeTheme = themeColors[Math.floor(Math.random() * themeColors.length)];
+
+            const towerMat = new THREE.MeshStandardMaterial({
+                color: activeTheme.frame,
+                roughness: 0.35,
+                metalness: 0.6
+            });
+
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: activeTheme.glass,
+                roughness: 0.15,
+                metalness: 0.7,
+                emissive: activeTheme.emissive,
+                emissiveIntensity: 0.35
+            });
+
+            const designPattern = Math.floor(Math.random() * 3);
+            
+            if (designPattern === 0) {
+                // 🌟 超洗練1: 流線型のスパイラル・オーガニックタワー
+                const steps = 10;
+                const stepHeight = mHeight / steps;
+                for (let i = 0; i < steps; i++) {
+                    const factor = 1.3 - (i * 0.08);
+                    const blockGeo = new THREE.CylinderGeometry(CELL_SIZE * 0.45 * factor, CELL_SIZE * 0.5 * factor, stepHeight, 5);
+                    const block = new THREE.Mesh(blockGeo, towerMat);
+                    block.position.y = (stepHeight / 2) + (i * stepHeight);
+                    
+                    // 流れるような美しい螺旋状の捻りを加え、洗練されたシルエットに
+                    block.rotation.y = (i * Math.PI) / 8;
+                    block.castShadow = true;
+                    block.receiveShadow = true;
+                    megaGroup.add(block);
+
+                    // 内側スリット窓
+                    const glassRingGeo = new THREE.CylinderGeometry(CELL_SIZE * 0.42 * factor, CELL_SIZE * 0.46 * factor, stepHeight * 0.3, 5);
+                    const glassRing = new THREE.Mesh(glassRingGeo, glassMat);
+                    glassRing.position.y = (stepHeight / 2) + (i * stepHeight);
+                    glassRing.rotation.y = (i * Math.PI) / 8;
+                    megaGroup.add(glassRing);
+                }
+            } 
+            else if (designPattern === 1) {
+                // 🌟 超洗練2: 空中庭園接続型スレンダー・ツインタワー
+                const towerW = CELL_SIZE * 0.38;
+                // タワーA（左）
+                const towerGeoA = new THREE.BoxGeometry(towerW, mHeight, towerW);
+                const tA = new THREE.Mesh(towerGeoA, glassMat);
+                tA.position.set(-CELL_SIZE * 0.35, mHeight / 2, 0);
+                tA.castShadow = true;
+                megaGroup.add(tA);
+
+                // タワーB（右）
+                const towerGeoB = new THREE.BoxGeometry(towerW, mHeight * 0.85, towerW);
+                const tB = new THREE.Mesh(towerGeoB, glassMat);
+                tB.position.set(CELL_SIZE * 0.35, (mHeight * 0.85) / 2, 0);
+                tB.castShadow = true;
+                megaGroup.add(tB);
+
+                // 外骨格フレームデザイン
+                const frameGeo = new THREE.BoxGeometry(towerW * 1.05, 0.1, towerW * 1.05);
+                for (let j = 1; j <= 4; j++) {
+                    const fA = new THREE.Mesh(frameGeo, towerMat);
+                    fA.position.set(-CELL_SIZE * 0.35, mHeight * (j / 4) * 0.9, 0);
+                    megaGroup.add(fA);
+
+                    const fB = new THREE.Mesh(frameGeo, towerMat);
+                    fB.position.set(CELL_SIZE * 0.35, (mHeight * 0.85) * (j / 4) * 0.9, 0);
+                    megaGroup.add(fB);
+                }
+
+                // 2か所の空中ブリッジ（ネオン接続）
+                const bridgeGeo = new THREE.BoxGeometry(CELL_SIZE * 0.6, 0.25, 0.2);
+                const b1 = new THREE.Mesh(bridgeGeo, towerMat);
+                b1.position.set(0, mHeight * 0.4, 0);
+                megaGroup.add(b1);
+
+                const b2 = b1.clone();
+                b2.position.y = mHeight * 0.7;
+                megaGroup.add(b2);
+            } 
+            else {
+                // 🌟 超洗練3: 幾何学美のペンタゴン・三連スパイア
+                const rootCount = 3;
+                for (let k = 0; k < rootCount; k++) {
+                    const pHeight = mHeight * (1.0 - (k * 0.15));
+                    const spireGeo = new THREE.CylinderGeometry(0.01, CELL_SIZE * 0.28, pHeight, 5);
+                    const spire = new THREE.Mesh(spireGeo, towerMat);
+                    
+                    const angle = (k * Math.PI * 2) / rootCount;
+                    const radius = CELL_SIZE * 0.32;
+                    spire.position.set(Math.sin(angle)*radius, pHeight / 2, Math.cos(angle)*radius);
+                    spire.rotation.y = angle;
+                    spire.castShadow = true;
+                    megaGroup.add(spire);
+
+                    // クリスタルを埋め込み
+                    const cryGeo = new THREE.DodecahedronGeometry(CELL_SIZE * 0.18, 0);
+                    const crystal = new THREE.Mesh(cryGeo, glassMat);
+                    crystal.position.set(Math.sin(angle)*radius, pHeight - 0.2, Math.cos(angle)*radius);
+                    megaGroup.add(crystal);
+                }
+            }
+
+            // 航空障害フラッシュビーコン
+            const beaconGeo = new THREE.SphereGeometry(0.08, 8, 8);
+            const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff0055 });
+            const b1 = new THREE.Mesh(beaconGeo, beaconMat);
+            b1.position.set(-CELL_SIZE * 0.4, mHeight, 0.4);
+            const b2 = new THREE.Mesh(beaconGeo, beaconMat);
+            b2.position.set(CELL_SIZE * 0.4, mHeight, -0.4);
+            megaGroup.add(b1);
+            megaGroup.add(b2);
+
+            animators.push({
+                obj: [b1, b2],
+                update: function(time) {
+                    if (isPaused) return;
+                    const active = Math.floor(time / 280) % 2 === 0;
+                    b1.visible = active;
+                    b2.visible = active;
+                }
+            });
+
+            // 🌟 夜間照明システム：MEGAtowerはテーマカラーで力強く発光
+            const megaLight = new THREE.PointLight(activeTheme.emissive, 1.4, 12, 2);
+            megaLight.position.y = mHeight * 0.65;
+            megaGroup.add(megaLight);
+
+            scene.add(megaGroup);
+
+            activeAssets[`${cx},${cz}`] = megaGroup;
+            activeAssets[`${cx+1},${cz}`] = megaGroup;
+            activeAssets[`${cx},${cz+1}`] = megaGroup;
+            activeAssets[`${cx+1},${cz+1}`] = megaGroup;
+
+            const megaSizeScale = mHeight / 9.25;
+            if (gridData[`${cx},${cz}`]) {
+                gridData[`${cx},${cz}`].sizeScale = megaSizeScale;
+                gridData[`${cx},${cz}`].population = computePopulation(0, megaSizeScale, true, false);
+            }
+            updateCityPopulation();
+
+            new TWEEN.Tween(megaGroup.scale).to({ x: 1, y: 1, z: 1 }, 1000).easing(TWEEN.Easing.Elastic.Out).start();
+            createSparks(centerX, mHeight / 2, centerZ, activeTheme.glass);
+        }
+
+        // --- 自然環境（木 & 池） ---
+        function spawnNaturalSurroundings(cx, cz) {
+            const neighbors = [
+                {x: 1, z: 0}, {x: -1, z: 0}, {x: 0, z: 1}, {x: 0, z: -1}
+            ];
+            
+            neighbors.forEach(offset => {
+                const nx = cx + offset.x;
+                const nz = cz + offset.z;
+                const key = `${nx},${nz}`;
+                
+                if (gridData[key] && gridData[key].level === 0 && Math.random() < 0.22) {
+                    const r = Math.random();
+                    if (r < 0.6) {
+                        createTree(nx * CELL_SIZE, nz * CELL_SIZE, key);
+                        gridData[key].level = -1; 
+                    } else {
+                        createPond(nx * CELL_SIZE, nz * CELL_SIZE, key);
+                        gridData[key].level = -1; 
+                    }
+                }
+            });
+        }
+
+        function buildSingleTreeMesh() {
+            const tree = new THREE.Group();
+
+            const trunkGeo = new THREE.CylinderGeometry(0.1, 0.16, 0.65, 5);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: colors.wood, roughness: 0.95 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 0.325;
+            trunk.castShadow = true;
+            trunk.userData.isTrunk = true;
+            tree.add(trunk);
+
+            const leafMat = new THREE.MeshStandardMaterial({ 
+                color: colors.leaf[currentSeason], 
+                roughness: 0.85, 
+                flatShading: true 
+            });
+            const leafGeo1 = new THREE.DodecahedronGeometry(0.42, 1);
+            const l1 = new THREE.Mesh(leafGeo1, leafMat);
+            l1.position.y = 0.75;
+            l1.castShadow = true;
+            l1.userData.isLeaf = true;
+            tree.add(l1);
+
+            const l2 = l1.clone();
+            l2.material = leafMat;
+            l2.scale.set(0.8, 0.8, 0.8);
+            l2.position.set(0.18, 0.95, -0.1);
+            l2.userData.isLeaf = true;
+            tree.add(l2);
+
+            const l3 = l1.clone();
+            l3.material = leafMat;
+            l3.scale.set(0.7, 0.7, 0.7);
+            l3.position.set(-0.15, 0.9, 0.15);
+            l3.userData.isLeaf = true;
+            tree.add(l3);
+
+            return tree;
+        }
+
+        // 1マスに1〜3本の木をランダムに生やす（1本だと単調なため）
+        function createTree(wx, wz, key) {
+            const cluster = new THREE.Group();
+            cluster.name = "TreeCluster";
+            cluster.position.set(wx, 0, wz);
+            cluster.scale.set(0, 0, 0);
+
+            const treeCount = 1 + Math.floor(Math.random() * 3); // 1〜3本
+            for (let i = 0; i < treeCount; i++) {
+                const single = buildSingleTreeMesh();
+                const ang = (i / treeCount) * Math.PI * 2 + Math.random() * 0.6;
+                const r = treeCount > 1 ? (0.22 + Math.random() * 0.28) : 0;
+                single.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+                single.scale.setScalar(0.72 + Math.random() * 0.42);
+                single.rotation.y = Math.random() * Math.PI * 2;
+                cluster.add(single);
+            }
+
+            scene.add(cluster);
+            activeAssets[key] = cluster;
+            treeClusters.push(cluster);
+
+            new TWEEN.Tween(cluster.scale).to({ x: 1, y: 1, z: 1 }, 800).easing(TWEEN.Easing.Back.Out).start();
+        }
+
+        // ☠️ ディストピアモード：街にあるすべての木を枯れ木に変える
+        function witherAllTrees() {
+            treeClusters.forEach(cluster => {
+                if (!cluster.parent) return;
+                cluster.traverse(obj => {
+                    if (obj.isMesh && obj.material && obj.material.color) {
+                        if (obj.userData.isLeaf) {
+                            obj.material.color.setHex(0x8a6a3f);
+                            new TWEEN.Tween(obj.scale).to({ x: 0.2, y: 0.2, z: 0.2 }, 2200).easing(TWEEN.Easing.Quadratic.In).start();
+                        } else if (obj.userData.isTrunk) {
+                            obj.material.color.setHex(0x5c5044);
+                        }
+                    }
+                });
+            });
+        }
+
+        function createPond(wx, wz, key) {
+            const pond = new THREE.Group();
+            pond.position.set(wx, 0.02, wz);
+            pond.scale.set(0, 0, 0);
+
+            const shape = new THREE.BoxGeometry(CELL_SIZE * 0.72, 0.04, CELL_SIZE * 0.72);
+            const mat = new THREE.MeshStandardMaterial({
+                color: colors.water[currentSeason],
+                roughness: 0.1,
+                metalness: 0.95,
+                transparent: true,
+                opacity: 0.85
+            });
+            const water = new THREE.Mesh(shape, mat);
+            water.receiveShadow = true;
+            pond.add(water);
+
+            scene.add(pond);
+            activeAssets[key] = pond;
+
+            animators.push({
+                obj: water,
+                update: function(time) {
+                    if (isPaused) return;
+                    water.scale.y = 1 + Math.sin(time * 0.002) * 0.1;
+                }
+            });
+
+            new TWEEN.Tween(pond.scale).to({ x: 1, y: 1, z: 1 }, 600).easing(TWEEN.Easing.Cubic.Out).start();
+        }
+
+        // --- ✈️ 飛行オブジェクト管理 ---
+        function spawnAllFlyingObjects() {
+            const paperPlaneCount = 2 + Math.floor(Math.random() * 3); 
+            const airlinerCount = 1 + Math.floor(Math.random() * 2);   
+            const helicopterCount = 1 + Math.floor(Math.random() * 2); 
+            const birdCount = 3 + Math.floor(Math.random() * 5);       
+
+            for(let i=0; i<paperPlaneCount; i++) createFlyingPlane(i);
+            for(let i=0; i<airlinerCount; i++) createAirliner(i);
+            for(let i=0; i<helicopterCount; i++) createHelicopter(i);
+            for(let i=0; i<birdCount; i++) createBird(i);
+        }
+
+        function createFlyingPlane(idx) {
+            const group = new THREE.Group();
+            const wingShape = new THREE.BufferGeometry();
+            const vertices = new Float32Array([
+                0.0, 0.0, 0.4,    
+                -0.25, 0.05, -0.25, 
+                0.0, 0.02, -0.12,  
+                0.0, 0.0, 0.4,
+                0.0, 0.02, -0.12,
+                0.25, 0.05, -0.25
+            ]);
+            wingShape.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            wingShape.computeVertexNormals();
+
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
+            const plane = new THREE.Mesh(wingShape, mat);
+            plane.castShadow = true;
+            group.add(plane);
+
+            setupFlightAnimation(group, 7.0 + idx * 0.8, 0.0006 + Math.random()*0.0003, 10.0 + Math.random()*3.0, 'paper_plane');
+        }
+
+        function createAirliner(idx) {
+            const group = new THREE.Group();
+            
+            const bodyGeo = new THREE.CylinderGeometry(0.2, 0.2, 2.2, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf5f6fa, metalness: 0.7, roughness: 0.2 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.rotation.x = Math.PI / 2;
+            group.add(body);
+
+            const wingGeo = new THREE.BoxGeometry(2.4, 0.04, 0.35);
+            const wing = new THREE.Mesh(wingGeo, bodyMat);
+            wing.position.set(0, -0.05, 0);
+            group.add(wing);
+
+            const tailGeo = new THREE.BoxGeometry(0.04, 0.5, 0.35);
+            const tail = new THREE.Mesh(tailGeo, bodyMat);
+            tail.position.set(0, 0.25, -0.9);
+            group.add(tail);
+
+            setupFlightAnimation(group, 15.0 + idx * 2.0, 0.0003 + Math.random()*0.0001, 24.0 + Math.random()*6.0, 'airliner');
+        }
+
+        function createHelicopter(idx) {
+            const group = new THREE.Group();
+            
+            const bodyGeo = new THREE.SphereGeometry(0.32, 8, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff5e57, roughness: 0.3 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.set(1.0, 1.0, 1.4);
+            group.add(body);
+
+            const tailGeo = new THREE.CylinderGeometry(0.06, 0.03, 0.8, 6);
+            const tail = new THREE.Mesh(tailGeo, bodyMat);
+            tail.rotation.x = Math.PI / 2;
+            tail.position.set(0, 0.05, -0.6);
+            group.add(tail);
+
+            const rotorGroup = new THREE.Group();
+            rotorGroup.position.y = 0.4;
+            const bladeGeo = new THREE.BoxGeometry(1.6, 0.02, 0.08);
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+            const blade = new THREE.Mesh(bladeGeo, bladeMat);
+            rotorGroup.add(blade);
+            group.add(rotorGroup);
+
+            const tRotorGeo = new THREE.BoxGeometry(0.02, 0.28, 0.04);
+            const tRotor = new THREE.Mesh(tRotorGeo, bladeMat);
+            tRotor.position.set(0.08, 0.15, -0.95);
+            group.add(tRotor);
+
+            setupFlightAnimation(group, 10.5 + idx * 1.5, 0.0005 + Math.random()*0.0002, 14.0 + Math.random()*4.0, 'helicopter', rotorGroup, tRotor);
+        }
+
+        function createBird(idx) {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.BoxGeometry(0.12, 0.1, 0.25);
+            const birdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+            const body = new THREE.Mesh(bodyGeo, birdMat);
+            group.add(body);
+
+            const wingLGeo = new THREE.BoxGeometry(0.3, 0.02, 0.15);
+            const wingL = new THREE.Mesh(wingLGeo, birdMat);
+            wingL.position.set(-0.2, 0, 0);
+            group.add(wingL);
+
+            const wingRGeo = new THREE.BoxGeometry(0.3, 0.02, 0.15);
+            const wingR = new THREE.Mesh(wingRGeo, birdMat);
+            wingR.position.set(0.2, 0, 0);
+            group.add(wingR);
+
+            setupFlightAnimation(group, 5.5 + idx * 0.4, 0.0008 + Math.random()*0.0005, 7.0 + Math.random()*2.0, 'bird', wingL, wingR);
+        }
+
+        function setupFlightAnimation(group, baseHeight, speed, radius, type, extra1 = null, extra2 = null) {
+            group.position.set(0, baseHeight, 0);
+            group.scale.set(0, 0, 0);
+            group.name = "FlyingGroup";
+
+            const namePool = FLYING_NAMES[type] || FLYING_NAMES.paper_plane;
+            const displaySpeed = Math.max(1, Math.round(radius * speed * 3600 * 10) / 10);
+            const profile = {
+                name: namePool[Math.floor(Math.random() * namePool.length)],
+                speed: `約 ${displaySpeed} km/h`,
+                altitude: `${baseHeight.toFixed(1)} m`,
+                comment: FLYING_COMMENTS[type] || FLYING_COMMENTS.paper_plane
+            };
+            group.userData = { profile: profile };
+
+            scene.add(group);
+            flyingObjects.push({ mesh: group });
+
+            new TWEEN.Tween(group.scale).to({ x: 1, y: 1, z: 1 }, 1000).easing(TWEEN.Easing.Back.Out).start();
+
+            const startPhase = Math.random() * Math.PI * 2;
+
+            animators.push({
+                obj: group,
+                update: function(time) {
+                    if (isPaused) return;
+
+                    const angle = startPhase + time * speed;
+                    group.position.x = Math.sin(angle) * radius;
+                    group.position.z = Math.cos(angle) * radius;
+                    group.position.y = baseHeight + Math.sin(time * 0.002) * 0.4;
+
+                    group.rotation.y = angle + Math.PI / 2;
+
+                    if (type === 'helicopter' && extra1 && extra2) {
+                        extra1.rotation.y = time * 0.05; 
+                        extra2.rotation.x = time * 0.05; 
+                    }
+                    if (type === 'bird' && extra1 && extra2) {
+                        const flap = Math.sin(time * 0.015) * 0.5;
+                        extra1.rotation.z = flap;
+                        extra2.rotation.z = -flap;
+                    }
+                }
+            });
+        }
+
+        // --- 🐱 小さな住人たち（猫システム） ---
+        function spawnAnimals(count) {
+            for (let i = 0; i < count; i++) {
+                const pet = new THREE.Group();
+                pet.name = "CatGroup"; 
+                
+                const catColors = [0x2f3542, 0xd29858, 0xffedd5, 0xeccc68, 0x747d8c, 0xffffff]; 
+                const petColor = catColors[i % catColors.length];
+                
+                const bGeo = new THREE.BoxGeometry(0.25, 0.18, 0.35);
+                const bMat = new THREE.MeshStandardMaterial({ color: petColor, roughness: 0.8 });
+                const body = new THREE.Mesh(bGeo, bMat);
+                body.position.y = 0.15;
+                body.castShadow = true;
+                pet.add(body);
+
+                const hGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+                const head = new THREE.Mesh(hGeo, bMat);
+                head.position.set(0, 0.28, 0.15);
+                head.castShadow = true;
+                pet.add(head);
+
+                const earGeo = new THREE.BoxGeometry(0.04, 0.06, 0.04);
+                const lEar = new THREE.Mesh(earGeo, bMat);
+                lEar.position.set(-0.06, 0.38, 0.15);
+                const rEar = lEar.clone();
+                rEar.position.x = 0.06;
+                pet.add(lEar);
+                pet.add(rEar);
+
+                const tailGeo = new THREE.BoxGeometry(0.04, 0.18, 0.04);
+                const tail = new THREE.Mesh(tailGeo, bMat);
+                tail.position.set(0, 0.22, -0.2);
+                tail.rotation.x = -Math.PI / 4;
+                pet.add(tail);
+
+                let rx = 0, rz = 0;
+                if (roadGrids.length > 0 && Math.random() < 0.6) {
+                    const rg = roadGrids[Math.floor(Math.random() * roadGrids.length)];
+                    rx = rg.x * CELL_SIZE;
+                    rz = rg.z * CELL_SIZE;
+                } else {
+                    rx = (Math.random() * (GRID_SIZE - 2) - (GRID_SIZE - 2)/2) * CELL_SIZE;
+                    rz = (Math.random() * (GRID_SIZE - 2) - (GRID_SIZE - 2)/2) * CELL_SIZE;
+                }
+
+                pet.position.set(rx, 0, rz);
+                scene.add(pet);
+
+                // 大幅に拡張されたプロフィールの割り当て
+                const profileData = {
+                    name: CAT_NAMES[Math.floor(Math.random() * CAT_NAMES.length)],
+                    breed: CAT_BREEDS[Math.floor(Math.random() * CAT_BREEDS.length)],
+                    age: Math.floor(Math.random() * 12) + 1,
+                    place: CAT_PLACES[Math.floor(Math.random() * CAT_PLACES.length)],
+                    info: CAT_INFOS[Math.floor(Math.random() * CAT_INFOS.length)]
+                };
+
+                pet.userData = { profile: profileData };
+
+                animals.push({
+                    mesh: pet,
+                    targetX: rx,
+                    targetZ: rz,
+                    speed: 0.015 + Math.random() * 0.025,
+                    state: 'idle',
+                    timer: 0
+                });
+            }
+        }
+
+        const animalsAnimator = {
+            obj: animals,
+            update: function(time) {
+                if (isPaused) return; 
+                animals.forEach(a => {
+                    const distToTargetX = a.targetX - a.mesh.position.x;
+                    const distToTargetZ = a.targetZ - a.mesh.position.z;
+                    const dist = Math.sqrt(distToTargetX*distToTargetX + distToTargetZ*distToTargetZ);
+
+                    if (a.state === 'walk') {
+                        if (dist > 0.1) {
+                            a.mesh.position.x += (distToTargetX / dist) * a.speed;
+                            a.mesh.position.z += (distToTargetZ / dist) * a.speed;
+                            
+                            const angle = Math.atan2(distToTargetX, distToTargetZ);
+                            a.mesh.rotation.y = angle;
+
+                            a.mesh.position.y = Math.abs(Math.sin(time * 0.01)) * 0.05;
+                        } else {
+                            a.state = 'idle';
+                            a.timer = time + 1500 + Math.random() * 3500;
+                            a.mesh.position.y = 0;
+                        }
+                    } else {
+                        a.mesh.children[4].rotation.z = Math.sin(time * 0.015) * 0.4;
+                        
+                        if (time > a.timer) {
+                            const currentGridX = Math.round(a.mesh.position.x / CELL_SIZE);
+                            const currentGridZ = Math.round(a.mesh.position.z / CELL_SIZE);
+                            
+                            let targetFound = false;
+                            
+                            if (roadGrids.length > 0 && Math.random() < 0.7) {
+                                const nearRoads = roadGrids.filter(rg => {
+                                    return Math.abs(rg.x - currentGridX) <= 2 && Math.abs(rg.z - currentGridZ) <= 2;
+                                });
+                                if (nearRoads.length > 0) {
+                                    const selectedRoad = nearRoads[Math.floor(Math.random() * nearRoads.length)];
+                                    a.targetX = selectedRoad.x * CELL_SIZE;
+                                    a.targetZ = selectedRoad.z * CELL_SIZE;
+                                    targetFound = true;
+                                }
+                            }
+
+                            if (!targetFound) {
+                                const nx = currentGridX + (Math.floor(Math.random() * 5) - 2);
+                                const nz = currentGridZ + (Math.floor(Math.random() * 5) - 2);
+                                const limit = Math.floor(GRID_SIZE / 2) - 1;
+                                if (Math.abs(nx) <= limit && Math.abs(nz) <= limit) {
+                                    a.targetX = nx * CELL_SIZE;
+                                    a.targetZ = nz * CELL_SIZE;
+                                }
+                            }
+                            a.state = 'walk';
+                        }
+                    }
+                });
+            }
+        };
+
+        // --- 🚶 歩行者（NPC）システム ---
+        function createPedestrian(index) {
+            const group = new THREE.Group();
+            group.name = "PedestrianGroup";
+
+            const outfitColors = [0xff6b81, 0x54a0ff, 0x1dd1a1, 0xfeca57, 0x8395a7, 0xee5a6f, 0xa29bfe];
+            const skinColors = [0xffe0bd, 0xf1c27d, 0xe0ac69, 0xc68642];
+            const outfit = outfitColors[Math.floor(Math.random() * outfitColors.length)];
+            const skin = skinColors[Math.floor(Math.random() * skinColors.length)];
+
+            const bodyGeo = new THREE.CylinderGeometry(0.15, 0.17, 0.46, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: outfit, roughness: 0.7 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.35;
+            body.castShadow = true;
+            group.add(body);
+
+            const headGeo = new THREE.SphereGeometry(0.15, 12, 12);
+            const headMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 0.68;
+            head.castShadow = true;
+            group.add(head);
+
+            const legGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.3, 6);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x2f3542 });
+            const lLeg = new THREE.Mesh(legGeo, legMat);
+            lLeg.position.set(-0.08, 0.15, 0);
+            lLeg.castShadow = true;
+            group.add(lLeg);
+            const rLeg = new THREE.Mesh(legGeo, legMat);
+            rLeg.position.set(0.08, 0.15, 0);
+            rLeg.castShadow = true;
+            group.add(rLeg);
+
+            let rx = 0, rz = 0;
+            if (roadGrids.length > 0 && Math.random() < 0.7) {
+                const rg = roadGrids[Math.floor(Math.random() * roadGrids.length)];
+                rx = rg.x * CELL_SIZE;
+                rz = rg.z * CELL_SIZE;
+            } else {
+                rx = (Math.random() * (GRID_SIZE - 2) - (GRID_SIZE - 2) / 2) * CELL_SIZE;
+                rz = (Math.random() * (GRID_SIZE - 2) - (GRID_SIZE - 2) / 2) * CELL_SIZE;
+            }
+            group.position.set(rx, 0, rz);
+
+            const profileData = {
+                name: PEDESTRIAN_NAMES[Math.floor(Math.random() * PEDESTRIAN_NAMES.length)],
+                job: PEDESTRIAN_JOBS[Math.floor(Math.random() * PEDESTRIAN_JOBS.length)],
+                comment: PEDESTRIAN_COMMENTS[Math.floor(Math.random() * PEDESTRIAN_COMMENTS.length)]
+            };
+            group.userData = { profile: profileData };
+
+            scene.add(group);
+
+            pedestrians.push({
+                mesh: group,
+                legL: lLeg,
+                legR: rLeg,
+                targetX: rx,
+                targetZ: rz,
+                speed: 0.012 + Math.random() * 0.018,
+                state: 'idle',
+                timer: 0
+            });
+        }
+
+        function spawnPedestrians(count) {
+            for (let i = 0; i < count; i++) createPedestrian(i);
+        }
+
+        const pedestriansAnimator = {
+            obj: pedestrians,
+            update: function(time) {
+                if (isPaused) return;
+                pedestrians.forEach(p => {
+                    const dx = p.targetX - p.mesh.position.x;
+                    const dz = p.targetZ - p.mesh.position.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+
+                    if (p.state === 'walk') {
+                        if (dist > 0.1) {
+                            p.mesh.position.x += (dx / dist) * p.speed;
+                            p.mesh.position.z += (dz / dist) * p.speed;
+                            p.mesh.rotation.y = Math.atan2(dx, dz);
+                            const swing = Math.sin(time * 0.02) * 0.5;
+                            p.legL.rotation.x = swing;
+                            p.legR.rotation.x = -swing;
+                        } else {
+                            p.state = 'idle';
+                            p.timer = time + 2000 + Math.random() * 4000;
+                            p.legL.rotation.x = 0;
+                            p.legR.rotation.x = 0;
+                        }
+                    } else {
+                        if (time > p.timer) {
+                            const cgx = Math.round(p.mesh.position.x / CELL_SIZE);
+                            const cgz = Math.round(p.mesh.position.z / CELL_SIZE);
+                            let found = false;
+
+                            if (roadGrids.length > 0 && Math.random() < 0.75) {
+                                const near = roadGrids.filter(rg => Math.abs(rg.x - cgx) <= 3 && Math.abs(rg.z - cgz) <= 3);
+                                if (near.length > 0) {
+                                    const sel = near[Math.floor(Math.random() * near.length)];
+                                    p.targetX = sel.x * CELL_SIZE;
+                                    p.targetZ = sel.z * CELL_SIZE;
+                                    found = true;
+                                }
+                            }
+                            if (!found) {
+                                const nx = cgx + (Math.floor(Math.random() * 5) - 2);
+                                const nz = cgz + (Math.floor(Math.random() * 5) - 2);
+                                const limit = Math.floor(GRID_SIZE / 2) - 1;
+                                if (Math.abs(nx) <= limit && Math.abs(nz) <= limit) {
+                                    p.targetX = nx * CELL_SIZE;
+                                    p.targetZ = nz * CELL_SIZE;
+                                }
+                            }
+                            p.state = 'walk';
+                        }
+                    }
+                });
+            }
+        };
+
+        // ======================================================
+        // ☠️ 野生動物（ディストピアモード：人の代わりに街を歩き、風化を進める）
+        // ======================================================
+        function createWildAnimal(profileDef) {
+            const group = new THREE.Group();
+            group.name = "WildAnimalGroup";
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: profileDef.color, roughness: 0.85 });
+            const s = profileDef.size;
+
+            const bodyGeo = new THREE.BoxGeometry(0.35 * s, 0.24 * s, 0.55 * s);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.28 * s;
+            group.add(body);
+
+            const headGeo = new THREE.BoxGeometry(0.2 * s, 0.2 * s, 0.22 * s);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.position.set(0, 0.34 * s, 0.32 * s);
+            group.add(head);
+
+            const legGeo = new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.24 * s, 5);
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x2f2a22 });
+            const legOffsets = [[-0.12, 0.18], [0.12, 0.18], [-0.12, -0.18], [0.12, -0.18]];
+            const legs = legOffsets.map(([lx, lz]) => {
+                const leg = new THREE.Mesh(legGeo, legMat);
+                leg.position.set(lx * s, 0.12 * s, lz * s);
+                group.add(leg);
+                return leg;
+            });
+
+            let rx = 0, rz = 0;
+            if (roadGrids.length > 0) {
+                const rg = roadGrids[Math.floor(Math.random() * roadGrids.length)];
+                rx = rg.x * CELL_SIZE;
+                rz = rg.z * CELL_SIZE;
+            }
+            group.position.set(rx, 0, rz);
+
+            group.userData = {
+                profile: {
+                    name: { deer: '鹿', fox: '狐', crow: 'カラス', dog: '野良犬' }[profileDef.type] || '動物',
+                    comment: profileDef.comment
+                }
+            };
+
+            scene.add(group);
+
+            wildAnimals.push({
+                mesh: group,
+                legs: legs,
+                targetX: rx,
+                targetZ: rz,
+                speed: 0.022 + Math.random() * 0.035,
+                state: 'idle',
+                timer: 0
+            });
+        }
+
+        function spawnWildAnimals(count) {
+            for (let i = 0; i < count; i++) {
+                const def = WILD_ANIMAL_TYPES[Math.floor(Math.random() * WILD_ANIMAL_TYPES.length)];
+                createWildAnimal(def);
+            }
+        }
+
+        const wildAnimalsAnimator = {
+            obj: wildAnimals,
+            update: function(time) {
+                if (isPaused || !dystopiaMode || dystopiaEnded) return;
+                wildAnimals.forEach(a => {
+                    const dx = a.targetX - a.mesh.position.x;
+                    const dz = a.targetZ - a.mesh.position.z;
+                    const dist = Math.sqrt(dx * dx + dz * dz);
+
+                    if (a.state === 'walk') {
+                        if (dist > 0.1) {
+                            a.mesh.position.x += (dx / dist) * a.speed;
+                            a.mesh.position.z += (dz / dist) * a.speed;
+                            a.mesh.rotation.y = Math.atan2(dx, dz);
+                            const swing = Math.sin(time * 0.018) * 0.4;
+                            a.legs[0].rotation.x = swing; a.legs[3].rotation.x = swing;
+                            a.legs[1].rotation.x = -swing; a.legs[2].rotation.x = -swing;
+                        } else {
+                            a.state = 'idle';
+                            a.timer = time + 300 + Math.random() * 900;
+
+                            // 🌿 到着したマスの風化を進める
+                            const cgx = Math.round(a.mesh.position.x / CELL_SIZE);
+                            const cgz = Math.round(a.mesh.position.z / CELL_SIZE);
+                            decayCell(cgx, cgz);
+                        }
+                    } else {
+                        if (time > a.timer) {
+                            const cgx = Math.round(a.mesh.position.x / CELL_SIZE);
+                            const cgz = Math.round(a.mesh.position.z / CELL_SIZE);
+                            let found = false;
+
+                            if (roadGrids.length > 0 && Math.random() < 0.8) {
+                                const near = roadGrids.filter(rg => Math.abs(rg.x - cgx) <= 3 && Math.abs(rg.z - cgz) <= 3);
+                                if (near.length > 0) {
+                                    const sel = near[Math.floor(Math.random() * near.length)];
+                                    a.targetX = sel.x * CELL_SIZE;
+                                    a.targetZ = sel.z * CELL_SIZE;
+                                    found = true;
+                                }
+                            }
+                            if (!found) {
+                                const nx = cgx + (Math.floor(Math.random() * 5) - 2);
+                                const nz = cgz + (Math.floor(Math.random() * 5) - 2);
+                                const limit = Math.floor(GRID_SIZE / 2) - 1;
+                                if (Math.abs(nx) <= limit && Math.abs(nz) <= limit) {
+                                    a.targetX = nx * CELL_SIZE;
+                                    a.targetZ = nz * CELL_SIZE;
+                                }
+                            }
+                            a.state = 'walk';
+                        }
+                    }
+                });
+            }
+        };
+
+        // --- 猫のタップ判定＆プロフィール展開 ---
+        function onDocumentPointerDown(event) {
+            if (event.target.tagName === 'BUTTON' || event.target.tagName === 'SELECT' ||
+                event.target.closest('#cat-modal') || event.target.closest('#info-modal') || event.target.closest('#history-modal')) {
+                return;
+            }
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            if (intersects.length > 0) {
+                let hitObj = intersects[0].object;
+                let foundCatGroup = null, foundWorkerGroup = null, foundBuildingGroup = null, foundLandmarkGroup = null, foundGridCell = null, foundPedestrianGroup = null, foundFlyingGroup = null, foundWildAnimalGroup = null, foundRubbleGroup = null;
+
+                while (hitObj && hitObj.parent) {
+                    if (hitObj.name === "CatGroup") { foundCatGroup = hitObj; break; }
+                    if (hitObj.name === "WorkerGroup") { foundWorkerGroup = hitObj; break; }
+                    if (hitObj.name === "BuildingGroup") { foundBuildingGroup = hitObj; break; }
+                    if (hitObj.name === "LandmarkGroup") { foundLandmarkGroup = hitObj; break; }
+                    if (hitObj.name === "PedestrianGroup") { foundPedestrianGroup = hitObj; break; }
+                    if (hitObj.name === "FlyingGroup") { foundFlyingGroup = hitObj; break; }
+                    if (hitObj.name === "WildAnimalGroup") { foundWildAnimalGroup = hitObj; break; }
+                    if (hitObj.name === "RubblePatch") { foundRubbleGroup = hitObj; break; }
+                    if (hitObj.name === "GridCell") { foundGridCell = hitObj; break; }
+                    hitObj = hitObj.parent;
+                }
+
+                // 🎯 リクエストモード中はマス目クリックを優先処理
+                if (requestMode && foundGridCell) {
+                    setWorkerRequestTarget(foundGridCell.userData.gx, foundGridCell.userData.gz);
+                    return;
+                }
+
+                if (foundCatGroup && foundCatGroup.userData && foundCatGroup.userData.profile) {
+                    const prof = foundCatGroup.userData.profile;
+                    
+                    document.getElementById('cat-name').innerText = prof.name;
+                    document.getElementById('cat-breed').innerText = prof.breed;
+                    document.getElementById('cat-age').innerText = prof.age;
+                    document.getElementById('cat-place').innerText = prof.place;
+                    document.getElementById('cat-info').innerText = prof.info;
+                    
+                    const modal = document.getElementById('cat-modal');
+                    modal.style.display = 'block';
+
+                    new TWEEN.Tween(foundCatGroup.position)
+                        .to({ y: 0.8 }, 150)
+                        .yoyo(true).repeat(1)
+                        .easing(TWEEN.Easing.Quadratic.Out)
+                        .start();
+
+                    if (cameraMode === 'free') {
+                        controls.target.copy(foundCatGroup.position);
+                    }
+                } else if (foundWorkerGroup && foundWorkerGroup.userData && foundWorkerGroup.userData.profile) {
+                    const p = foundWorkerGroup.userData.profile;
+                    openInfoModal(`👷 ${p.name}（${p.role}）`, `
+                        <p><span class="info-label">勤続:</span> ${p.years} 年目</p>
+                        <p><span class="info-label">ひとこと:</span> ${p.quirk}</p>
+                    `);
+                } else if (foundBuildingGroup && foundBuildingGroup.userData) {
+                    const key = foundBuildingGroup.userData.key;
+                    const d = gridData[key];
+                    if (d) {
+                        const age = d.builtAt ? Math.max(1, dayCount - d.builtAt + 1) : 1;
+                        const typeLabel = { residential: '住宅', commercial: '商業', industrial: '工業' }[d.type] || '建物';
+                        const decayLines = ['', '蔦と雑草に覆われ始めている。', '半ば廃墟と化している。窓は割れ、光は消えた。', '砂に埋もれかけ、原形をとどめていない。'];
+                        const decayText = (d.decayStage || 0) > 0 ? `<p><span class="info-label">いま:</span> ${decayLines[d.decayStage]}</p>` : '';
+                        openInfoModal(foundBuildingGroup.userData.isMega ? '🏙️ MEGAtower' : `🏢 ${typeLabel}ビル`, `
+                            <p><span class="info-label">築:</span> ${age} 年目</p>
+                            <p><span class="info-label">階層レベル:</span> Lv.${d.level}（${generateLevelTitle(d.level)}）</p>
+                            <p><span class="info-label">ようす:</span> ${d.flavor || 'まだ静かな一角。'}</p>
+                            ${decayText}
+                        `);
+                    }
+                } else if (foundLandmarkGroup && foundLandmarkGroup.userData) {
+                    const ud = foundLandmarkGroup.userData;
+                    openInfoModal('✨ エターナル・ランドマーク', `
+                        <p><span class="info-label">誕生:</span> ${ud.builtAt || 1} 年目</p>
+                        <p><span class="info-label">来訪回数:</span> ${ud.visits}回を越えて聖地化しました</p>
+                        <p><span class="info-label">ようす:</span> 街のシンボルとして光り続けています。</p>
+                    `);
+                } else if (foundPedestrianGroup && foundPedestrianGroup.userData && foundPedestrianGroup.userData.profile) {
+                    const p = foundPedestrianGroup.userData.profile;
+                    showSpeechBubble(foundPedestrianGroup, `🚶 ${p.name}（${p.job}）`, p.comment);
+                } else if (foundFlyingGroup && foundFlyingGroup.userData && foundFlyingGroup.userData.profile) {
+                    const f = foundFlyingGroup.userData.profile;
+                    showSpeechBubble(foundFlyingGroup, `✈️ ${f.name}`, `速度: ${f.speed}<br>高度: ${f.altitude}<br>${f.comment}`);
+                } else if (foundWildAnimalGroup && foundWildAnimalGroup.userData && foundWildAnimalGroup.userData.profile) {
+                    const w = foundWildAnimalGroup.userData.profile;
+                    showSpeechBubble(foundWildAnimalGroup, `🐾 ${w.name}`, w.comment);
+                } else if (foundRubbleGroup && foundRubbleGroup.userData && foundRubbleGroup.userData.ruins) {
+                    const r = foundRubbleGroup.userData;
+                    const typeLabel = { residential: '住宅', commercial: '商業', industrial: '工業' }[r.originalType] || '建物';
+                    const whatWas = r.wasLandmark ? 'かつてのランドマーク' : (r.wasMega ? 'かつてのMEGAtower' : `かつての${typeLabel}ビル`);
+                    openInfoModal('🏚️ 廃墟の跡地', `
+                        <p><span class="info-label">ここには:</span> ${whatWas}があった</p>
+                        <p><span class="info-label">いま:</span> 砂と瓦礫、まばらな枯れ草だけが残る</p>
+                        ${r.hasBones ? '<p><span class="info-label">ようす:</span> 小さな白い骨が、静かに風化している。</p>' : ''}
+                    `);
+                }
+            }
+        }
+
+        function closeCatModal() {
+            document.getElementById('cat-modal').style.display = 'none';
+        }
+
+        // --- 🌸☔❄️🌫️ 天候パーティクル（晴れ=花びら/雨/雪/霧に対応） ---
+        function createWeatherParticles() {
+            const isRain = currentWeather === 'rain';
+            const isSnow = currentWeather === 'snow';
+            const count = isRain ? 340 : PARTICLE_COUNT;
+
+            const geo = new THREE.BufferGeometry();
+            const positions = new Float32Array(count * 3);
+            const extraData = [];
+
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * GRID_SIZE * CELL_SIZE * 1.5;
+                positions[i * 3 + 1] = Math.random() * 15; 
+                positions[i * 3 + 2] = (Math.random() - 0.5) * GRID_SIZE * CELL_SIZE * 1.5;
+
+                let speedY = 0.03 + Math.random() * 0.04;
+                let wobbleX = 0.01 + Math.random() * 0.02;
+                if (isRain) { speedY = 0.55 + Math.random() * 0.3; wobbleX = 0.002; }
+                else if (isSnow) { speedY = 0.015 + Math.random() * 0.02; wobbleX = 0.02 + Math.random() * 0.03; }
+
+                extraData.push({
+                    speedY: speedY,       
+                    wobbleX: wobbleX,       
+                    wobbleSpeed: 0.001 + Math.random() * 0.002, 
+                    phase: Math.random() * Math.PI * 2          
+                });
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+            grad.addColorStop(0, 'rgba(255,255,255,1)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 16, 16);
+            const tex = new THREE.CanvasTexture(canvas);
+
+            let particleColor = colors.leaf[currentSeason];
+            let particleSize = 0.48;
+            let particleOpacity = 0.85;
+            if (isRain) { particleColor = 0x74b9ff; particleSize = 0.14; particleOpacity = 0.55; }
+            else if (isSnow) { particleColor = 0xffffff; particleSize = 0.58; particleOpacity = 0.92; }
+
+            // ☠️ ディストピアモード：砂漠化が進んだら舞い上がる土埃に置き換える
+            if (dystopiaMode && dystopiaDesertLevel > 0.3 && !isRain) {
+                particleColor = 0xc2a878;
+                particleSize = 0.4;
+                particleOpacity = 0.5;
+            }
+
+            const mat = new THREE.PointsMaterial({
+                color: particleColor,
+                size: particleSize,
+                map: tex,
+                transparent: true,
+                opacity: particleOpacity,
+                depthWrite: false,
+                blending: THREE.NormalBlending
+            });
+
+            particleSystem = new THREE.Points(geo, mat);
+            scene.add(particleSystem);
+
+            animators.push({
+                obj: particleSystem,
+                update: function(time) {
+                    if (isPaused) return; 
+                    const posAttr = geo.attributes.position;
+                    const limit = GRID_SIZE * CELL_SIZE * 0.75;
+
+                    for (let i = 0; i < count; i++) {
+                        let px = posAttr.getX(i);
+                        let py = posAttr.getY(i);
+                        let pz = posAttr.getZ(i);
+                        const d = extraData[i];
+
+                        py -= d.speedY;
+                        px += Math.sin(time * d.wobbleSpeed + d.phase) * d.wobbleX;
+                        pz += Math.cos(time * d.wobbleSpeed * 0.8 + d.phase) * (d.wobbleX * 0.5);
+
+                        if (py < 0) {
+                            py = 12 + Math.random() * 3;
+                            px = (Math.random() - 0.5) * limit * 2;
+                            pz = (Math.random() - 0.5) * limit * 2;
+                        }
+
+                        posAttr.setXYZ(i, px, py, pz);
+                    }
+                    posAttr.needsUpdate = true;
+                }
+            });
+        }
+
+        // 天候を切り替える（表示更新＋パーティクル再生成＋霧の濃さ調整）
+        function setWeather(weather, silent) {
+            currentWeather = weather;
+            if (particleSystem) { scene.remove(particleSystem); particleSystem = null; }
+            createWeatherParticles();
+
+            const labels = { clear: 'CLEAR', rain: 'RAIN', snow: 'SNOW', fog: 'FOG' };
+            const colorsMap = { clear: '#74b9ff', rain: '#4a90e2', snow: '#dfe6e9', fog: '#b2bec3' };
+            document.getElementById('stat-weather').innerText = labels[weather];
+            document.getElementById('stat-weather').style.color = colorsMap[weather];
+            const btnW = document.getElementById('btn-weather');
+            if (btnW) btnW.innerText = `WEATHER: ${labels[weather]}`;
+
+            if (!silent) applyFogForWeather();
+        }
+
+        function applyFogForWeather() {
+            if (!scene || !scene.fog) return;
+            let baseDensity = 0.010;
+            if (currentWeather === 'fog') baseDensity = 0.020;
+            else if (currentWeather === 'rain') baseDensity = 0.016;
+            else if (currentWeather === 'snow') baseDensity = 0.013;
+            scene.fog.density = baseDensity;
+        }
+
+        // ======================================================
+        // 🌗 昼夜サイクル
+        // ======================================================
+        function setupDayNightSystem() {
+            sunMoonGroup = new THREE.Group();
+            sunMoonGroup.name = "SunMoonGroup";
+
+            const sunGeo = new THREE.SphereGeometry(1.4, 16, 16);
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff4c2 });
+            sunMesh = new THREE.Mesh(sunGeo, sunMat);
+            sunMoonGroup.add(sunMesh);
+
+            const moonGeo = new THREE.SphereGeometry(1.0, 16, 16);
+            const moonMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ff });
+            moonMesh = new THREE.Mesh(moonGeo, moonMat);
+            sunMoonGroup.add(moonMesh);
+
+            scene.add(sunMoonGroup);
+
+            // 星空パーティクル（夜のみ見える）
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 260;
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const radius = 55 + Math.random() * 15;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.5;
+                starPos[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+                starPos[i * 3 + 1] = 10 + radius * Math.cos(phi) * 0.6;
+                starPos[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0 });
+            starField = new THREE.Points(starGeo, starMat);
+            starField.name = "StarField";
+            scene.add(starField);
+        }
+
+        let dayTimeOffset = 0;
+
+        let dayFogColorHex = 0x4a3b5f; // テーマ切替で更新される「昼」の霧色（ノスタルジックパープル基調）
+        const NIGHT_FOG_COLOR = new THREE.Color(0x140f33);
+        const FOG_MIST_COLOR_DAY = new THREE.Color(0x9a97b0);   // 昼の霧：やわらかい灰紫
+        const FOG_MIST_COLOR_NIGHT = new THREE.Color(0x35325a); // 夜の霧：暗すぎない灰紺
+        const NIGHT_LIGHT_COLOR = new THREE.Color(0x8ea2ff);
+        const DAY_LIGHT_COLOR = new THREE.Color(0xfff4c2);
+
+        function updateDayNight(time) {
+            if (!sunMoonGroup || isPaused) return;
+
+            const elapsed = Math.max(0, time - dayTimeOffset);
+            dayTime = (elapsed % DAY_LENGTH_MS) / DAY_LENGTH_MS;
+            dayCount = Math.floor(elapsed / DAY_LENGTH_MS) + 1;
+
+            const angle = dayTime * Math.PI * 2 - Math.PI / 2;
+            const radius = 48;
+            sunMesh.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, -radius * 0.3);
+            moonMesh.position.set(-Math.cos(angle) * radius, -Math.sin(angle) * radius, -radius * 0.3);
+
+            // 太陽高度（-1〜1）から昼夜の強さを算出
+            const sunHeight = Math.sin(angle);
+            const dayFactor = THREE.MathUtils.clamp((sunHeight + 0.25) / 1.25, 0, 1); // 0=夜 1=昼
+            const duskFactor = 1 - Math.abs(sunHeight); // 日の出/日の入り付近で高くなる
+
+            if (window.dirLightRef) {
+                window.dirLightRef.intensity = (0.35 + dayFactor * 1.15) * (1 - dystopiaDesertLevel * 0.3);
+                window.dirLightRef.position.set(sunMesh.position.x, Math.max(sunMesh.position.y, 2), sunMesh.position.z);
+                window.dirLightRef.color.copy(NIGHT_LIGHT_COLOR).lerp(DAY_LIGHT_COLOR, dayFactor);
+            }
+            if (window.ambientLightRef) window.ambientLightRef.intensity = (0.26 + dayFactor * 0.4) * (1 - dystopiaDesertLevel * 0.25);
+            if (window.hemiLightRef) window.hemiLightRef.intensity = (0.28 + dayFactor * 0.35) * (1 - dystopiaDesertLevel * 0.25);
+
+            // 夜空（ノスタルジックなトーン）を canvas の背後にフェードイン
+            const overlay = document.getElementById('daynight-overlay');
+            if (overlay) overlay.style.opacity = Math.pow(1 - dayFactor, 1.4) * 0.96;
+            const tint = document.getElementById('daynight-tint');
+            if (tint) tint.style.opacity = Math.max(0, duskFactor - 0.3) * 0.7;
+
+            if (starField) starField.material.opacity = (1 - dayFactor) * 0.9;
+
+            // 霧の色も夜はノスタルジックな紺色にブレンド（建物のシルエットが綺麗に見えるように）
+            // ただし「霧」天候の時は明るすぎ/暗すぎで真っ白・真っ暗にならないよう専用のミストカラーに固定
+            if (scene && scene.fog) {
+                let finalFogColor;
+                if (currentWeather === 'fog') {
+                    finalFogColor = FOG_MIST_COLOR_NIGHT.clone().lerp(FOG_MIST_COLOR_DAY, dayFactor);
+                } else {
+                    finalFogColor = new THREE.Color(dayFogColorHex).lerp(NIGHT_FOG_COLOR, 1 - dayFactor);
+                }
+                // ☠️ ディストピアモード：砂漠化が進むほどセピア〜灰褐色に寄せる
+                if (dystopiaMode) {
+                    finalFogColor.lerp(DYSTOPIA_FOG_COLOR, Math.min(1, dystopiaDesertLevel * 1.15));
+                }
+                scene.fog.color.copy(finalFogColor);
+            }
+
+            // 建物の窓・ライトの輝きは夜ほど際立つ（Bloomと連動）
+            window.nightGlowFactor = 0.55 + (1 - dayFactor) * 0.85;
+            let targetBloom = 0.6 + (1 - dayFactor) * 0.55;
+            if (dystopiaMode) targetBloom *= (1 - dystopiaDesertLevel * 0.6); // 光を失っていく街
+            if (bloomPass) bloomPass.strength = targetBloom;
+
+            const hh = Math.floor(dayTime * 24);
+            const mm = Math.floor((dayTime * 24 * 60) % 60);
+            const timeStr = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} / YEAR ${dayCount}`;
+            const statTime = document.getElementById('stat-time');
+            if (statTime) statTime.innerText = timeStr;
+
+            // ☠️ 自動発動判定（体感10〜20分ほどでたどり着く内部年数）
+            if (!dystopiaMode && dayCount >= DYSTOPIA_AUTO_TRIGGER_YEAR) {
+                triggerDystopiaMode();
+            }
+        }
+
+        // ======================================================
+        // 🏙️ 街の名前・活気度・歴史
+        // ======================================================
+        function generateCityName() {
+            const a = CITY_NAME_PARTS_A[Math.floor(Math.random() * CITY_NAME_PARTS_A.length)];
+            const b = CITY_NAME_PARTS_B[Math.floor(Math.random() * CITY_NAME_PARTS_B.length)];
+            return a + b;
+        }
+
+        let cityLevel = 0;
+
+        function updateVibrancyUI() {
+            vibrancyScore = developedCells * 1 + totalBuildings * 2 + totalLandmarks * 12;
+            cityLevel = vibrancyScore;
+
+            let newTierIdx = 0;
+            for (let i = VIBRANCY_TIERS.length - 1; i >= 0; i--) {
+                if (vibrancyScore >= VIBRANCY_TIERS[i].threshold) { newTierIdx = i; break; }
+            }
+
+            const tier = VIBRANCY_TIERS[vibrancyTierIdx] || VIBRANCY_TIERS[0];
+            const nextTier = VIBRANCY_TIERS[vibrancyTierIdx + 1];
+            const span = nextTier ? (nextTier.threshold - tier.threshold) : Math.max(1, vibrancyScore - tier.threshold + 1);
+            const progress = nextTier ? THREE.MathUtils.clamp((vibrancyScore - tier.threshold) / span, 0, 1) : 1;
+
+            const fill = document.getElementById('vibrancy-bar-fill');
+            const label = document.getElementById('vibrancy-tier-label');
+            const title = generateLevelTitle(cityLevel);
+            if (fill) {
+                fill.style.width = `${progress * 100}%`;
+                fill.style.background = `linear-gradient(90deg, ${tier.color}, ${(nextTier || tier).color})`;
+            }
+            if (label) { label.innerText = `Lv.${cityLevel} ${title}`; label.style.color = tier.color; }
+
+            if (newTierIdx > vibrancyTierIdx) {
+                vibrancyTierIdx = newTierIdx;
+                showToast(`街が「${title}」に成長しました！`, `Lv.${cityLevel}（活気度 ${vibrancyScore}）`);
+                promoteRandomCellToLandmark();
+                updateSoundLayers();
+            }
+        }
+
+        // 活気度の節目でランドマークを自動アンロック（訪問回数が多いマスを優先）
+        function promoteRandomCellToLandmark() {
+            let bestKey = null, bestVisits = -1;
+            for (let key in gridData) {
+                const d = gridData[key];
+                if (d && !d.isLandmark && d.level >= 2 && d.level < LEVEL_CAP && d.visits > bestVisits) {
+                    bestVisits = d.visits;
+                    bestKey = key;
+                }
+            }
+            if (bestKey) {
+                const [cx, cz] = bestKey.split(',').map(Number);
+                createLandmark(cx * CELL_SIZE, cz * CELL_SIZE, bestKey);
+            }
+        }
+
+        // ======================================================
+        // 🔔 トースト通知
+        // ======================================================
+        function showToast(title, sub) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = 'toast';
+            el.innerHTML = `${title}${sub ? `<span class="toast-sub">${sub}</span>` : ''}`;
+            container.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('show'));
+            setTimeout(() => {
+                el.classList.remove('show');
+                setTimeout(() => el.remove(), 500);
+            }, 4200);
+        }
+
+        // ======================================================
+        // 🎉 ランダムイベント
+        // ======================================================
+        function scheduleNextEvent() {
+            const delay = 25000 + Math.random() * 35000;
+            setTimeout(() => {
+                if (!isPaused) triggerRandomEvent();
+                scheduleNextEvent();
+            }, delay);
+        }
+
+        function triggerRandomEvent() {
+            if (dystopiaMode) {
+                if (dystopiaEnded) return;
+                const dEv = DYSTOPIA_EVENTS[Math.floor(Math.random() * DYSTOPIA_EVENTS.length)];
+                showToast(dEv.name, dEv.desc);
+                return;
+            }
+
+            const ev = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+            showToast(`🎉 ${ev.name}`, ev.desc);
+
+            if (ev.type === 'rain_burst' || ev.type === 'snow_burst' || ev.type === 'fog_burst') {
+                const w = ev.type === 'rain_burst' ? 'rain' : ev.type === 'snow_burst' ? 'snow' : 'fog';
+                const prevWeather = currentWeather;
+                setWeather(w);
+                if (weatherOverrideTimer) clearTimeout(weatherOverrideTimer);
+                weatherOverrideTimer = setTimeout(() => setWeather(prevWeather), 20000);
+            } else if (ev.type === 'ufo') {
+                spawnUFO();
+            } else if (ev.type === 'fireworks') {
+                for (let i = 0; i < 5; i++) {
+                    setTimeout(() => {
+                        const limit = Math.floor(GRID_SIZE / 2) * CELL_SIZE;
+                        const x = (Math.random() - 0.5) * limit;
+                        const z = (Math.random() - 0.5) * limit;
+                        const colorsFw = [0xff6b81, 0x7bed9f, 0xffd166, 0x70a1ff];
+                        createSparks(x, 6 + Math.random() * 4, z, colorsFw[Math.floor(Math.random()*colorsFw.length)]);
+                    }, i * 300);
+                }
+            } else if (ev.type === 'newcomer') {
+                spawnAnimals(1);
+                document.getElementById('val-cats').innerText = ++initialAnimalCount;
+            }
+            // festival: 演出はトーストのみ（既存のねこ・光演出で十分に賑わって見えるため軽量に）
+        }
+
+        function spawnUFO() {
+            const group = new THREE.Group();
+            const bodyGeo = new THREE.SphereGeometry(0.5, 12, 8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2f3542, metalness: 0.9, roughness: 0.2 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.scale.y = 0.4;
+            group.add(body);
+
+            const domeGeo = new THREE.SphereGeometry(0.25, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+            const domeMat = new THREE.MeshStandardMaterial({ color: 0x00ffcc, emissive: 0x00ffcc, emissiveIntensity: 0.6, transparent: true, opacity: 0.8 });
+            const dome = new THREE.Mesh(domeGeo, domeMat);
+            dome.position.y = 0.1;
+            group.add(dome);
+
+            const ringGeo = new THREE.TorusGeometry(0.55, 0.06, 8, 16);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xff00ff });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            group.add(ring);
+
+            setupFlightAnimation(group, 13 + Math.random() * 3, 0.0011, 14 + Math.random() * 4, 'ufo');
+
+            setTimeout(() => {
+                const idx = flyingObjects.findIndex(f => f.mesh === group);
+                if (idx >= 0) {
+                    scene.remove(group);
+                    animators = animators.filter(a => a.obj !== group);
+                    flyingObjects.splice(idx, 1);
+                }
+            }, 16000);
+        }
+
+        // ======================================================
+        // 🎵 サウンド（Tone.js 生成音楽 / 発展度でレイヤーが増える）
+        // ======================================================
+        function setupSoundSystem() {
+            const btnSound = document.getElementById('btn-sound');
+            if (!btnSound) return;
+            btnSound.addEventListener('click', async () => {
+                if (typeof Tone === 'undefined') return;
+                if (!soundReady) {
+                    await Tone.start();
+                    padSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 2, decay: 1, sustain: 0.6, release: 4 }
+                    }).toDestination();
+                    padSynth.volume.value = -18;
+
+                    pluckSynth = new Tone.PluckSynth({ attackNoise: 0.5, dampening: 3500, resonance: 0.85 }).toDestination();
+                    pluckSynth.volume.value = -14;
+
+                    bassSynth = new Tone.MonoSynth({
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.5, decay: 0.3, sustain: 0.7, release: 2 }
+                    }).toDestination();
+                    bassSynth.volume.value = -20;
+
+                    const padNotes = ['C3', 'E3', 'G3', 'B3'];
+                    const pluckNotes = ['C5', 'D5', 'E5', 'G5', 'A5'];
+
+                    ambientLoop = new Tone.Loop((t) => {
+                        const n = padNotes[Math.floor(Math.random() * padNotes.length)];
+                        padSynth.triggerAttackRelease(n, '2n', t);
+
+                        if (developedCells >= 5) {
+                            const p = pluckNotes[Math.floor(Math.random() * pluckNotes.length)];
+                            pluckSynth.triggerAttackRelease(p, '8n', t + 0.5);
+                        }
+                        if (totalLandmarks >= 1 || totalBuildings >= 12) {
+                            bassSynth.triggerAttackRelease('C2', '2n', t + 1);
+                        }
+                    }, '2n');
+
+                    soundReady = true;
+                }
+
+                soundOn = !soundOn;
+                if (soundOn) {
+                    Tone.Transport.start();
+                    ambientLoop.start(0);
+                    btnSound.innerText = 'SOUND: ON';
+                    btnSound.classList.add('active');
+                } else {
+                    Tone.Transport.stop();
+                    ambientLoop.stop();
+                    btnSound.innerText = 'SOUND: OFF';
+                    btnSound.classList.remove('active');
+                }
+            });
+        }
+
+        function updateSoundLayers() {
+            // レイヤーはambientLoop内でdevelopedCells等を毎回参照しているため、
+            // ここでは街の成長を祝う単発のキラキラ音だけ追加で鳴らす
+            if (soundOn && pluckSynth) {
+                pluckSynth.triggerAttackRelease('E6', '8n');
+            }
+        }
+
+        // ======================================================
+        // 📸 フォトモード
+        // ======================================================
+        function togglePhotoMode(forceOn) {
+            const on = forceOn !== undefined ? forceOn : !document.body.classList.contains('photo-mode');
+            document.body.classList.toggle('photo-mode', on);
+            const btnPhoto = document.getElementById('btn-photo');
+            if (btnPhoto) btnPhoto.classList.toggle('active', on);
+        }
+
+        function capturePhoto() {
+            if (!renderer) return;
+            if (composer) composer.render(); else renderer.render(scene, camera);
+            const dataUrl = renderer.domElement.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `${cityName || 'cube-scape'}_photo.png`;
+            a.click();
+        }
+
+        // ======================================================
+        // 🎯 プレイヤーからのリクエスト（軽い介入）
+        // ======================================================
+        function toggleRequestMode(forceOn) {
+            requestMode = forceOn !== undefined ? forceOn : !requestMode;
+            document.body.classList.toggle('request-mode', requestMode);
+            const btnReq = document.getElementById('btn-request');
+            if (btnReq) {
+                btnReq.innerText = requestMode ? '🎯 REQUEST: ON (マスをタップ)' : '🎯 REQUEST: OFF';
+                btnReq.classList.toggle('active', requestMode);
+            }
+        }
+
+        function setWorkerRequestTarget(cx, cz) {
+            if (workers.length === 0) return;
+            // 最も近いワーカーにリクエストを割り当てる
+            let nearest = workers[0], bestDist = Infinity;
+            workers.forEach(w => {
+                const d = Math.abs(w.pos.x - cx) + Math.abs(w.pos.z - cz);
+                if (d < bestDist) { bestDist = d; nearest = w; }
+            });
+            nearest.requestTarget = { x: cx, z: cz };
+
+            if (requestMarker) scene.remove(requestMarker);
+            const markGeo = new THREE.ConeGeometry(0.25, 0.6, 4);
+            const markMat = new THREE.MeshBasicMaterial({ color: 0x7bed9f });
+            requestMarker = new THREE.Mesh(markGeo, markMat);
+            requestMarker.position.set(cx * CELL_SIZE, 1.4, cz * CELL_SIZE);
+            requestMarker.rotation.x = Math.PI;
+            scene.add(requestMarker);
+
+            showToast('🎯 リクエストを受け付けました', `${nearest === workers[0] ? workers.indexOf(nearest)+1 : workers.indexOf(nearest)+1}号作業員が向かいます`);
+
+            animators.push({
+                obj: requestMarker,
+                update: function(time) {
+                    if (!requestMarker) return;
+                    requestMarker.position.y = 1.4 + Math.sin(time * 0.005) * 0.15;
+                    requestMarker.rotation.y = time * 0.003;
+                }
+            });
+        }
+
+        // ======================================================
+        // 🪟 汎用インフォモーダル（作業員・建物）
+        // ======================================================
+        function openInfoModal(title, linesHtml) {
+            document.getElementById('info-title').innerText = title;
+            document.getElementById('info-body').innerHTML = linesHtml;
+            document.getElementById('info-modal').style.display = 'block';
+        }
+        function closeInfoModal() {
+            document.getElementById('info-modal').style.display = 'none';
+        }
+
+        function openHistoryModal() {
+            const body = document.getElementById('history-body');
+            if (cityHistory.length === 0) {
+                body.innerHTML = '<p style="opacity:0.7; font-size:0.7rem;">まだ記録がありません（RESETすると記録されます）</p>';
+            } else {
+                body.innerHTML = cityHistory.slice().reverse().map(h =>
+                    `<div class="history-entry"><span class="h-name">${h.dystopia ? '☠ ' : ''}${h.name}</span>（${h.days}年間）<br>developed:${h.cells} / buildings:${h.builds} / landmarks:${h.landmarks}${h.dystopia ? '<br><span style="opacity:0.7;">静かに、終わりを迎えた街</span>' : ''}</div>`
+                ).join('');
+            }
+            document.getElementById('history-modal').style.display = 'block';
+        }
+        function closeHistoryModal() {
+            document.getElementById('history-modal').style.display = 'none';
+        }
+
+        // ======================================================
+        // ☰ ハンバーガーメニュー（スライドパネル）
+        // ======================================================
+        function setupSideMenu() {
+            const toggle = document.getElementById('menu-toggle');
+            const backdrop = document.getElementById('menu-backdrop');
+            const sideMenu = document.getElementById('side-menu');
+            if (!toggle || !backdrop || !sideMenu) return;
+
+            const closeMenu = () => document.body.classList.remove('menu-open');
+            const openMenu = () => document.body.classList.add('menu-open');
+
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                document.body.classList.toggle('menu-open');
+            });
+
+            backdrop.addEventListener('click', closeMenu);
+
+            // メニュー内のボタン操作でも誤って背後のcanvasクリックにならないよう伝播を止める
+            sideMenu.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+            // RESETなど押した後は自動でメニューを閉じて結果が見やすいように
+            document.getElementById('btn-reset').addEventListener('click', () => setTimeout(closeMenu, 150));
+        }
+
+        // ======================================================
+        // 💬 吹き出し（歩行者・飛行物体プロフィール表示）
+        // ======================================================
+        let activeBubbleObj = null;
+        let bubbleHideTimer = null;
+
+        function showSpeechBubble(obj3d, titleHtml, bodyHtml) {
+            activeBubbleObj = obj3d;
+            const el = document.getElementById('speech-bubble');
+            document.getElementById('speech-bubble-inner').innerHTML = `<span class="sb-name">${titleHtml}</span>${bodyHtml}`;
+            el.classList.add('show');
+            if (bubbleHideTimer) clearTimeout(bubbleHideTimer);
+            bubbleHideTimer = setTimeout(() => {
+                el.classList.remove('show');
+                activeBubbleObj = null;
+            }, 4500);
+        }
+
+        function updateSpeechBubblePosition() {
+            if (!activeBubbleObj || !activeBubbleObj.parent) return;
+            const worldPos = new THREE.Vector3();
+            activeBubbleObj.getWorldPosition(worldPos);
+            worldPos.y += 1.0;
+            const screenPos = worldPos.clone().project(camera);
+            const el = document.getElementById('speech-bubble');
+            if (screenPos.z > 1) { el.classList.remove('show'); return; }
+            const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-screenPos.y * 0.5 + 0.5) * window.innerHeight;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+        }
+
+        // ======================================================
+        // ☠️ ディストピアモード：発動・風化・砂漠化・終焉
+        // ======================================================
+        function fadeOutAndRemove(obj) {
+            if (!obj) return;
+            new TWEEN.Tween(obj.scale)
+                .to({ x: 0, y: 0, z: 0 }, 1200)
+                .easing(TWEEN.Easing.Quadratic.In)
+                .onComplete(() => { if (obj.parent) obj.parent.remove(obj); })
+                .start();
+        }
+
+        function triggerDystopiaMode() {
+            if (dystopiaMode) return;
+            dystopiaMode = true;
+            dystopiaEnded = false;
+            dystopiaStartTime = Date.now();
+            dustParticlesApplied = false;
+
+            // 作業員・歩行者はフェードアウトして消える
+            workers.forEach(w => fadeOutAndRemove(w.group));
+            workers = [];
+            pedestrians.forEach(p => fadeOutAndRemove(p.mesh));
+            pedestrians = [];
+
+            spawnWildAnimals(14);
+            witherAllTrees();
+
+            const vw = document.getElementById('vibrancy-wrap');
+            if (vw) vw.style.display = 'none';
+            const btnD = document.getElementById('btn-dystopia');
+            if (btnD) { btnD.innerText = '☠ DYSTOPIA: ACTIVE'; btnD.classList.add('active'); btnD.disabled = true; }
+
+            showToast('静かに、街は終わりへ向かい始めた。', '');
+            startCatDwindle();
+            startFlyingDwindle();
+        }
+
+        function startCatDwindle() {
+            if (catDecayTimer) clearInterval(catDecayTimer);
+            catDecayTimer = setInterval(() => {
+                if (!dystopiaMode) { clearInterval(catDecayTimer); catDecayTimer = null; return; }
+                if (animals.length > 1) {
+                    const idx = Math.floor(Math.random() * animals.length);
+                    const a = animals[idx];
+                    fadeOutAndRemove(a.mesh);
+                    animals.splice(idx, 1);
+                } else {
+                    clearInterval(catDecayTimer);
+                    catDecayTimer = null;
+                }
+            }, 26000);
+        }
+
+        function startFlyingDwindle() {
+            if (flyingDecayTimer) clearInterval(flyingDecayTimer);
+            flyingDecayTimer = setInterval(() => {
+                if (!dystopiaMode) { clearInterval(flyingDecayTimer); flyingDecayTimer = null; return; }
+                if (flyingObjects.length > 0) {
+                    const idx = Math.floor(Math.random() * flyingObjects.length);
+                    const f = flyingObjects[idx];
+                    animators = animators.filter(a => a.obj !== f.mesh);
+                    fadeOutAndRemove(f.mesh);
+                    flyingObjects.splice(idx, 1);
+                } else {
+                    clearInterval(flyingDecayTimer);
+                    flyingDecayTimer = null;
+                }
+            }, 15000);
+        }
+
+        // セルの風化を1段階進める（developCellの鏡像）
+        function decayCell(cx, cz) {
+            if (!dystopiaMode || dystopiaEnded) return;
+            let key = `${cx},${cz}`;
+            let data = gridData[key];
+            if (!data) return;
+
+            // 🏙️ MEGAtowerに吸収された隣接マスは、本体（中心マス）に風化処理を委譲する
+            if (data.level === -2) {
+                const asset = activeAssets[key];
+                if (asset && asset.userData && asset.userData.key) {
+                    key = asset.userData.key;
+                    data = gridData[key];
+                } else {
+                    return;
+                }
+            }
+
+            if (!data || data.level <= 0) return; // 未発展・すでに更地(-3)は対象外（道も含め発展済みマスは風化しうる）
+            if ((data.decayStage || 0) >= 4) return;
+
+            data.decayVisits = (data.decayVisits || 0) + 1;
+
+            const thresholds = data.isLandmark ? [3, 7, 12, 20] : [1, 2, 4, 7];
+            let newStage = data.decayStage || 0;
+            for (let i = 0; i < thresholds.length; i++) {
+                if (data.decayVisits >= thresholds[i]) newStage = i + 1;
+            }
+
+            if (newStage > (data.decayStage || 0)) {
+                data.decayStage = newStage;
+                applyDecayVisual(key, data, newStage);
+                updateDesertLevel();
+                updateCityPopulation();
+            }
+        }
+
+        function applyDecayVisual(key, data, stage) {
+            const group = activeAssets[key];
+            if (!group) return;
+
+            if (stage >= 4) {
+                fadeOutAndRemoveDecayed(group, key, data);
+                return;
+            }
+
+            const tintHex = DECAY_STAGE_TINTS[stage];
+            const tintColor = new THREE.Color(tintHex);
+            group.traverse(obj => {
+                if (obj.isMesh && obj.material && obj.material.color &&
+                    obj.name !== "DecayVine" && obj.name !== "DecayDecoration") {
+                    if (obj.userData.originalColor === undefined) {
+                        obj.userData.originalColor = obj.material.color.getHex();
+                    }
+                    const orig = new THREE.Color(obj.userData.originalColor);
+                    obj.material.color.copy(orig).lerp(tintColor, 0.4 + stage * 0.2);
+                    if (obj.material.emissiveIntensity !== undefined) {
+                        if (obj.userData.originalEmissive === undefined) {
+                            obj.userData.originalEmissive = obj.material.emissiveIntensity;
+                        }
+                        obj.material.emissiveIntensity = obj.userData.originalEmissive * Math.max(0, 1 - stage * 0.4);
+                    }
+                }
+                if (obj.isPointLight) {
+                    if (obj.userData.originalLightIntensity === undefined) {
+                        obj.userData.originalLightIntensity = obj.intensity;
+                    }
+                    obj.intensity = obj.userData.originalLightIntensity * Math.max(0, 1 - stage * 0.4);
+                }
+            });
+
+            // 🏚️ 構造的なダメージ：段階が進むほど傾き、沈み込むように崩れていく
+            if (group.userData.decayLeanSign === undefined) {
+                group.userData.decayLeanSign = Math.random() < 0.5 ? -1 : 1;
+                group.userData.decayLeanSignX = Math.random() < 0.5 ? -1 : 1;
+            }
+            const leanZ = (stage / 3) * 0.11 * group.userData.decayLeanSign;
+            const leanX = (stage / 3) * 0.06 * group.userData.decayLeanSignX;
+            new TWEEN.Tween(group.rotation).to({ z: leanZ, x: leanX }, 1400).easing(TWEEN.Easing.Quadratic.Out).start();
+            const sinkY = 1 - stage * 0.06;
+            new TWEEN.Tween(group.scale).to({ y: sinkY }, 1400).easing(TWEEN.Easing.Quadratic.Out).start();
+
+            addDecayDecorations(group, stage);
+        }
+
+        // 🌿 蔦・瓦礫デコレーター：建物のバウンディングボックスに沿って表面を覆っていく
+        function addDecayDecorations(group, stage) {
+            // 前段階のデコレーションは一旦外し、段階に応じた量で再配置（変化がはっきり分かるように）
+            const old = group.children.filter(c => c.name === "DecayVine" || c.name === "DecayDecoration");
+            old.forEach(d => { group.remove(d); if (d.geometry) d.geometry.dispose(); if (d.material) d.material.dispose(); });
+
+            const box = new THREE.Box3().setFromObject(group);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const height = Math.max(1.2, size.y);
+            const halfW = Math.max(0.45, size.x / 2 / Math.max(0.4, group.scale.x || 1));
+            const halfD = Math.max(0.45, size.z / 2 / Math.max(0.4, group.scale.z || 1));
+
+            const isDead = stage >= 3;
+            const vineColor = isDead ? 0x8a6a3f : 0x3f8a3f;
+            const vineCount = 14 + stage * 16; // 段階が進むほど大量の緑（枯れ蔦）が覆う
+
+            for (let i = 0; i < vineCount; i++) {
+                const w = 0.14 + Math.random() * 0.22;
+                const h = 0.22 + Math.random() * 0.55;
+                const geo = new THREE.BoxGeometry(w, h, w * 0.75);
+                const mat = new THREE.MeshStandardMaterial({ color: vineColor, roughness: 1 });
+                const block = new THREE.Mesh(geo, mat);
+
+                const side = Math.floor(Math.random() * 4);
+                const climbLimit = Math.min(1, 0.35 + stage * 0.28); // 段階が進むほど高くまで這い上がる
+                const yPos = Math.random() * height * climbLimit;
+                let px, pz;
+                if (side === 0) { px = halfW * 1.0; pz = (Math.random() - 0.5) * halfD * 1.9; }
+                else if (side === 1) { px = -halfW * 1.0; pz = (Math.random() - 0.5) * halfD * 1.9; }
+                else if (side === 2) { pz = halfD * 1.0; px = (Math.random() - 0.5) * halfW * 1.9; }
+                else { pz = -halfD * 1.0; px = (Math.random() - 0.5) * halfW * 1.9; }
+
+                block.position.set(px, yPos, pz);
+                block.rotation.y = Math.random() * Math.PI;
+                block.name = "DecayVine";
+                group.add(block);
+            }
+
+            // 崩れ落ちた瓦礫（ステージ2以降、足元に散乱）
+            if (stage >= 2) {
+                const rubbleCount = 5 + stage * 4;
+                for (let i = 0; i < rubbleCount; i++) {
+                    const rs = 0.14 + Math.random() * 0.24;
+                    const geo = new THREE.DodecahedronGeometry(rs, 0);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x736a5c, roughness: 1 });
+                    const rock = new THREE.Mesh(geo, mat);
+                    const ang = Math.random() * Math.PI * 2;
+                    const r = halfW * (0.85 + Math.random() * 0.7);
+                    rock.position.set(Math.cos(ang) * r, rs * 0.4, Math.sin(ang) * r);
+                    rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+                    rock.name = "DecayDecoration";
+                    group.add(rock);
+                }
+            }
+        }
+
+        function fadeOutAndRemoveDecayed(group, key, data) {
+            const isMega = !!(group.userData && group.userData.isMega);
+            new TWEEN.Tween(group.scale)
+                .to({ x: 0, y: 0.02, z: 0 }, 1600)
+                .easing(TWEEN.Easing.Quadratic.In)
+                .onComplete(() => {
+                    if (isMega) {
+                        // 🏙️ MEGAtowerは2x2マスすべてを瓦礫原に変える
+                        const [cx, cz] = key.split(',').map(Number);
+                        const footprint = [`${cx},${cz}`, `${cx+1},${cz}`, `${cx},${cz+1}`, `${cx+1},${cz+1}`];
+                        footprint.forEach(k => { if (activeAssets[k] === group) delete activeAssets[k]; });
+                        scene.remove(group);
+                        footprint.forEach(k => {
+                            const d = gridData[k] || data;
+                            createRubblePatch(k, d, true);
+                        });
+                    } else {
+                        if (activeAssets[key] === group) {
+                            scene.remove(group);
+                            delete activeAssets[key];
+                        }
+                        createRubblePatch(key, data, false);
+                    }
+                    updateCityPopulation();
+                })
+                .start();
+        }
+
+        // 🏜️ 建物が消えた跡地：六角形の台座ではなく、砂地＋瓦礫＋枯れ草で自然な更地に見せる（タップで廃墟情報を表示）
+        function createRubblePatch(key, data, wasMega) {
+            const [cx, cz] = key.split(',').map(Number);
+            const group = new THREE.Group();
+            group.name = "RubblePatch";
+
+            const sandGeo = new THREE.CircleGeometry(0.72 + Math.random() * 0.28, 20);
+            const sandMat = new THREE.MeshStandardMaterial({ color: 0xc2a878, roughness: 1 });
+            const sand = new THREE.Mesh(sandGeo, sandMat);
+            sand.rotation.x = -Math.PI / 2;
+            sand.position.y = 0.02;
+            group.add(sand);
+
+            const rubbleCount = 3 + Math.floor(Math.random() * 4);
+            for (let i = 0; i < rubbleCount; i++) {
+                const rs = 0.08 + Math.random() * 0.17;
+                const geo = new THREE.DodecahedronGeometry(rs, 0);
+                const mat = new THREE.MeshStandardMaterial({ color: 0x746a5c, roughness: 1 });
+                const rock = new THREE.Mesh(geo, mat);
+                const ang = Math.random() * Math.PI * 2;
+                const r = Math.random() * 0.55;
+                rock.position.set(Math.cos(ang) * r, rs * 0.5, Math.sin(ang) * r);
+                rock.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+                group.add(rock);
+            }
+
+            const grassCount = 3 + Math.floor(Math.random() * 4);
+            for (let i = 0; i < grassCount; i++) {
+                const bladeGeo = new THREE.ConeGeometry(0.05, 0.16 + Math.random() * 0.14, 4);
+                const bladeMat = new THREE.MeshStandardMaterial({ color: Math.random() < 0.5 ? 0x8a9a4f : 0xab8a4a, roughness: 1 });
+                const blade = new THREE.Mesh(bladeGeo, bladeMat);
+                const ang = Math.random() * Math.PI * 2;
+                const r = Math.random() * 0.6;
+                blade.position.set(Math.cos(ang) * r, 0.08, Math.sin(ang) * r);
+                blade.rotation.z = (Math.random() - 0.5) * 0.5;
+                group.add(blade);
+            }
+
+            // 🦴 まれに、かつてそこに人がいた痕跡として小さな骨が散らばる
+            const hasBones = Math.random() < 0.3;
+            if (hasBones) {
+                const boneMat = new THREE.MeshStandardMaterial({ color: 0xe8e2cf, roughness: 0.8 });
+                const boneCount = 2 + Math.floor(Math.random() * 3);
+                for (let i = 0; i < boneCount; i++) {
+                    const boneGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.22 + Math.random() * 0.14, 5);
+                    const bone = new THREE.Mesh(boneGeo, boneMat);
+                    const ang = Math.random() * Math.PI * 2;
+                    const r = Math.random() * 0.4;
+                    bone.position.set(Math.cos(ang) * r, 0.03, Math.sin(ang) * r);
+                    bone.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.6, 0, Math.random() * Math.PI);
+                    group.add(bone);
+                }
+                const skullGeo = new THREE.SphereGeometry(0.06, 8, 8);
+                const skull = new THREE.Mesh(skullGeo, boneMat);
+                skull.scale.set(1, 0.85, 1.1);
+                skull.position.set((Math.random() - 0.5) * 0.3, 0.05, (Math.random() - 0.5) * 0.3);
+                group.add(skull);
+            }
+
+            const originalType = data ? data.type : null;
+            const wasLandmark = !!(data && data.isLandmark);
+            group.userData = {
+                ruins: true,
+                originalType: originalType,
+                wasLandmark: wasLandmark,
+                wasMega: !!wasMega,
+                hasBones: hasBones
+            };
+
+            group.position.set(cx * CELL_SIZE, 0, cz * CELL_SIZE);
+            scene.add(group);
+            activeAssets[key] = group;
+            if (data) data.level = -3; // 消滅済み（再発展させない特別ステート）
+        }
+
+        // 街全体の砂漠化進行度（0〜1）を計算し、環境演出・終焉判定に反映
+        function updateDesertLevel() {
+            let totalCells = 0, decayedWeighted = 0;
+            for (let key in gridData) {
+                const d = gridData[key];
+                if (d.level >= 2 || d.isLandmark || d.level === -3) {
+                    totalCells++;
+                    decayedWeighted += Math.min(4, d.decayStage || (d.level === -3 ? 4 : 0)) / 4;
+                }
+            }
+            dystopiaDesertLevel = totalCells > 0 ? decayedWeighted / totalCells : 0;
+
+            if (dystopiaMode && !dustParticlesApplied && dystopiaDesertLevel > 0.3) {
+                dustParticlesApplied = true;
+                createWeatherParticles();
+            }
+
+            if (dystopiaMode && !dystopiaEnded && totalCells > 0 && dystopiaDesertLevel >= 0.97) {
+                endDystopia();
+            }
+        }
+
+        // 終焉のタイミングで、まだ風化しきっていない建物（MEGAtowerなど）も一斉に完了させる
+        function forceCompleteAllDecay() {
+            for (let key in gridData) {
+                const d = gridData[key];
+                if (d && (d.level >= 2 || d.isLandmark) && (d.decayStage || 0) < 4) {
+                    d.decayStage = 4;
+                    applyDecayVisual(key, d, 4);
+                }
+            }
+        }
+
+        function endDystopia() {
+            forceCompleteAllDecay();
+            dystopiaEnded = true;
+            showToast('街があった場所には、もう何も残っていない。', '');
+            wildAnimals.forEach(a => fadeOutAndRemove(a.mesh));
+        }
+
+        // --- アセット除去 ---
+        function clearAsset(key) {
+            if (activeAssets[key]) {
+                const obj = activeAssets[key];
+                scene.remove(obj);
+                animators = animators.filter(item => item.obj !== obj && !obj.getObjectById(item.obj.id));
+
+                for (let k in activeAssets) {
+                    if (activeAssets[k] === obj) {
+                        delete activeAssets[k];
+                    }
+                }
+            }
+        }
+
+        // --- スパークエフェクト ---
+        function createSparks(x, y, z, colorVal) {
+            const count = 22;
+            const geo = new THREE.BufferGeometry();
+            const pos = [];
+            const vels = [];
+
+            for (let i = 0; i < count; i++) {
+                pos.push(x, y, z);
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.9 + Math.random() * 2.2;
+                vels.push(Math.cos(angle)*speed, Math.random()*2.8, Math.sin(angle)*speed);
+            }
+
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({
+                color: colorVal,
+                size: 0.38,
+                transparent: true,
+                opacity: 1,
+                blending: THREE.AdditiveBlending
+            });
+
+            const points = new THREE.Points(geo, mat);
+            scene.add(points);
+
+            const start = Date.now();
+            const dur = 950;
+
+            function update() {
+                if (isPaused) {
+                    requestAnimationFrame(update);
+                    return;
+                }
+                const elapsed = Date.now() - start;
+                const progress = elapsed / dur;
+
+                if (progress >= 1) {
+                    scene.remove(points);
+                    geo.dispose();
+                    mat.dispose();
+                    return;
+                }
+
+                const posAttr = geo.attributes.position;
+                for (let i = 0; i < count; i++) {
+                    let px = posAttr.getX(i) + vels[i*3]*0.02;
+                    let py = posAttr.getY(i) + vels[i*3+1]*0.02 - 0.01;
+                    let pz = posAttr.getZ(i) + vels[i*3+2]*0.02;
+                    posAttr.setXYZ(i, px, py, pz);
+                }
+                posAttr.needsUpdate = true;
+                mat.opacity = 1 - progress;
+                requestAnimationFrame(update);
+            }
+            update();
+        }
+
+        // --- 複数作業員の自動歩行ループ ---
+        function tick() {
+            if (tickTimeoutId) clearTimeout(tickTimeoutId);
+            
+            if (!isPaused) { 
+                workers.forEach(worker => {
+                    if (!worker.isMoving) {
+                        const directions = [
+                            { x: 1, z: 0 }, { x: -1, z: 0 },
+                            { x: 0, z: 1 }, { x: 0, z: -1 }
+                        ];
+
+                        const validDirs = directions.filter(dir => {
+                            const nx = worker.pos.x + dir.x;
+                            const nz = worker.pos.z + dir.z;
+                            const limit = Math.floor(GRID_SIZE / 2);
+                            return Math.abs(nx) <= limit && Math.abs(nz) <= limit;
+                        });
+
+                        if (validDirs.length > 0) {
+                            let chosen = validDirs[Math.floor(Math.random() * validDirs.length)];
+
+                            // 🎯 プレイヤーからのリクエストがあれば、そちらへ向かう方向を優先
+                            if (worker.requestTarget) {
+                                const rt = worker.requestTarget;
+                                if (worker.pos.x === rt.x && worker.pos.z === rt.z) {
+                                    worker.requestTarget = null;
+                                    if (requestMarker) { scene.remove(requestMarker); requestMarker = null; }
+                                } else {
+                                    const towards = validDirs.filter(dir => {
+                                        const nx = worker.pos.x + dir.x, nz = worker.pos.z + dir.z;
+                                        return Math.abs(nx - rt.x) + Math.abs(nz - rt.z) < Math.abs(worker.pos.x - rt.x) + Math.abs(worker.pos.z - rt.z);
+                                    });
+                                    if (towards.length > 0) {
+                                        chosen = towards[Math.floor(Math.random() * towards.length)];
+                                    }
+                                    moveWorker(worker, chosen.x, chosen.z);
+                                    return;
+                                }
+                            }
+                            
+                            const unvisited = validDirs.filter(dir => {
+                                const k = `${worker.pos.x + dir.x},${worker.pos.z + dir.z}`;
+                                return gridData[k] && gridData[k].level === 0;
+                            });
+                            if (unvisited.length > 0 && Math.random() < 0.75) {
+                                chosen = unvisited[Math.floor(Math.random() * unvisited.length)];
+                            }
+
+                            moveWorker(worker, chosen.x, chosen.z);
+                        }
+                    }
+                });
+            }
+            
+            tickTimeoutId = setTimeout(tick, moveDelay);
+        }
+
+        // --- カメラ追跡 ---
+        function updateCamera() {
+            if (cameraMode === 'auto' && workers.length > 0) {
+                const primaryWorker = workers[0];
+                const tx = primaryWorker.group.position.x + 13;
+                const ty = 12.5;
+                const tz = primaryWorker.group.position.z + 13;
+
+                camera.position.x += (tx - camera.position.x) * 0.03;
+                camera.position.y += (ty - camera.position.y) * 0.03;
+                camera.position.z += (tz - camera.position.z) * 0.03;
+                controls.target.copy(primaryWorker.group.position);
+            }
+        }
+
+        // --- UIと各種切り替えトリガー ---
+        function setupUI() {
+            setupSideMenu();
+
+            const btnTheme = document.getElementById('btn-theme');
+            const btnSeason = document.getElementById('btn-season');
+            const btnWeather = document.getElementById('btn-weather');
+            const btnCam = document.getElementById('btn-camera');
+            const btnSpeed = document.getElementById('btn-speed');
+            const btnReset = document.getElementById('btn-reset');
+            const btnPreview = document.getElementById('btn-preview'); 
+            const btnPhoto = document.getElementById('btn-photo');
+            const btnRequest = document.getElementById('btn-request');
+            const btnPhotoSave = document.getElementById('btn-photo-save');
+            const btnPhotoExit = document.getElementById('btn-photo-exit');
+            
+            const selectGrid = document.getElementById('select-grid');
+            const valCats = document.getElementById('val-cats');
+            const valWorkers = document.getElementById('val-workers');
+
+            btnWeather.addEventListener('click', () => {
+                const idx = WEATHERS.indexOf(currentWeather);
+                const next = WEATHERS[(idx + 1) % WEATHERS.length];
+                if (weatherOverrideTimer) { clearTimeout(weatherOverrideTimer); weatherOverrideTimer = null; }
+                setWeather(next);
+            });
+
+            btnPhoto.addEventListener('click', () => togglePhotoMode());
+            btnPhotoExit.addEventListener('click', () => togglePhotoMode(false));
+            btnPhotoSave.addEventListener('click', () => capturePhoto());
+
+            btnRequest.addEventListener('click', () => toggleRequestMode());
+
+            const btnDystopia = document.getElementById('btn-dystopia');
+            if (btnDystopia) {
+                btnDystopia.addEventListener('click', () => {
+                    if (dystopiaMode) return;
+                    const ok = window.confirm('この操作は取り消せません。\n街を「終わり」へ向かわせますか？');
+                    if (ok) triggerDystopiaMode();
+                });
+            }
+
+            btnPreview.addEventListener('click', () => {
+                isPaused = !isPaused;
+                if (isPaused) {
+                    btnPreview.innerText = "PREVIEW: PAUSED";
+                    btnPreview.classList.remove('active');
+                } else {
+                    btnPreview.innerText = "PREVIEW: RUNNING";
+                    btnPreview.classList.add('active');
+                }
+            });
+
+            // 🌟 背景テーマ切替（ドット絵ノスタルジック背景 5バリエーション循環）
+            const themes = ['orange', 'magic', 'spring', 'summer', 'pastel'];
+            let activeThemeIdx = 0;
+            btnTheme.addEventListener('click', () => {
+                activeThemeIdx = (activeThemeIdx + 1) % themes.length;
+                const theme = themes[activeThemeIdx];
+                currentTheme = theme;
+                drawPixelSky(theme);
+
+                if (theme === 'orange') {
+                    btnTheme.innerText = "THEME: パープルサンセット";
+                    dayFogColorHex = 0x4a3b5f;
+                } else if (theme === 'magic') {
+                    btnTheme.innerText = "THEME: ネイビーマジックアワー";
+                    dayFogColorHex = 0x2b2a52;
+                } else if (theme === 'spring') {
+                    btnTheme.innerText = "THEME: パステルトワイライト";
+                    dayFogColorHex = 0x8d6fa0;
+                } else if (theme === 'summer') {
+                    btnTheme.innerText = "THEME: ナイトブルー";
+                    dayFogColorHex = 0x33397a;
+                } else if (theme === 'pastel') {
+                    btnTheme.innerText = "THEME: ミストラベンダー";
+                    dayFogColorHex = 0x8d6f92;
+                }
+            });
+
+            btnSeason.addEventListener('click', () => {
+                if (currentSeason === 'spring') {
+                    currentSeason = 'autumn';
+                    btnSeason.innerText = "SEASON: AUTUMN";
+                    document.getElementById('stat-season').innerText = "AUTUMN (紅葉)";
+                    document.getElementById('stat-season').style.color = "#ff793f";
+                } else if (currentSeason === 'autumn') {
+                    currentSeason = 'winter';
+                    btnSeason.innerText = "SEASON: WINTER";
+                    document.getElementById('stat-season').innerText = "WINTER (雪景)";
+                    document.getElementById('stat-season').style.color = "#dff9fb";
+                } else {
+                    currentSeason = 'spring';
+                    btnSeason.innerText = "SEASON: SPRING";
+                    document.getElementById('stat-season').innerText = "SPRING (櫻)";
+                    document.getElementById('stat-season').style.color = "#ffb8b8";
+                }
+                updateSeasonsInScene();
+            });
+
+            btnCam.addEventListener('click', () => {
+                if (cameraMode === 'auto') {
+                    setCameraMode('free');
+                } else {
+                    setCameraMode('auto');
+                }
+            });
+
+            let speedState = 1;
+            btnSpeed.addEventListener('click', () => {
+                speedState = (speedState % 3) + 1;
+                if (speedState === 1) {
+                    moveDelay = 1300;
+                    btnSpeed.innerText = "SPEED: x1";
+                } else if (speedState === 2) {
+                    moveDelay = 600;
+                    btnSpeed.innerText = "SPEED: x2";
+                } else {
+                    moveDelay = 150;
+                    btnSpeed.innerText = "SPEED: x3 (MAX)";
+                }
+            });
+
+            selectGrid.addEventListener('change', (e) => {
+                GRID_SIZE = parseInt(e.target.value);
+                document.getElementById('stat-grid').innerText = `${GRID_SIZE}x${GRID_SIZE}`;
+                resetAll();
+            });
+
+            document.getElementById('btn-cat-dec').addEventListener('click', () => {
+                if (initialAnimalCount > 0) {
+                    initialAnimalCount--;
+                    valCats.innerText = initialAnimalCount;
+                    if (animals.length > 0) {
+                        const petObj = animals.pop();
+                        scene.remove(petObj.mesh);
+                    }
+                }
+            });
+
+            document.getElementById('btn-cat-inc').addEventListener('click', () => {
+                initialAnimalCount++;
+                valCats.innerText = initialAnimalCount;
+                spawnAnimals(1);
+            });
+
+            document.getElementById('btn-worker-dec').addEventListener('click', () => {
+                if (maxWorkersCount > 1) {
+                    maxWorkersCount--;
+                    valWorkers.innerText = maxWorkersCount;
+                    if (workers.length > 1) {
+                        const wObj = workers.pop();
+                        scene.remove(wObj.group);
+                    }
+                }
+            });
+
+            document.getElementById('btn-worker-inc').addEventListener('click', () => {
+                if (maxWorkersCount < 6) { 
+                    maxWorkersCount++;
+                    valWorkers.innerText = maxWorkersCount;
+                    createWorkerAvatar(maxWorkersCount - 1);
+                }
+            });
+
+            btnReset.addEventListener('click', resetAll);
+        }
+
+        function updateSeasonsInScene() {
+            for (let key in activeAssets) {
+                const asset = activeAssets[key];
+                if (!asset) continue;
+                
+                if (asset.children.length >= 4 && asset.children[1].geometry.type === 'DodecahedronGeometry') {
+                    const leafColor = colors.leaf[currentSeason];
+                    asset.children[1].material.color.setHex(leafColor);
+                    asset.children[2].material.color.setHex(leafColor);
+                    asset.children[3].material.color.setHex(leafColor);
+                }
+                if (asset.children.length === 1 && asset.children[0].geometry.type === 'BoxGeometry') {
+                    asset.children[0].material.color.setHex(colors.water[currentSeason]);
+                }
+            }
+
+            if (particleSystem) {
+                const mat = particleSystem.material;
+                mat.color.setHex(colors.leaf[currentSeason]);
+                
+                if (currentSeason === 'winter') {
+                    mat.color.setHex(0xffffff);
+                    mat.size = 0.58;
+                } else if (currentSeason === 'autumn') {
+                    mat.size = 0.5;
+                } else {
+                    mat.size = 0.48;
+                }
+            }
+        }
+
+        function setCameraMode(mode) {
+            cameraMode = mode;
+            const btn = document.getElementById('btn-camera');
+            if (mode === 'auto') {
+                btn.innerText = "CAMERA: AUTO";
+                btn.classList.add('active');
+            } else {
+                btn.innerText = "CAMERA: FREE";
+                btn.classList.remove('active');
+            }
+        }
+
+        function resetAll() {
+            // 街の歴史に今回の記録を残す（セッション内のみ）
+            if (developedCells > 0 || totalBuildings > 0) {
+                cityHistory.push({
+                    name: cityName || '名もなき街',
+                    days: dayCount,
+                    cells: developedCells,
+                    builds: totalBuildings,
+                    landmarks: totalLandmarks,
+                    dystopia: dystopiaMode
+                });
+            }
+
+            developedCells = 0;
+            totalBuildings = 0;
+            totalLandmarks = 0;
+
+            document.getElementById('stat-cells').innerText = "0";
+            document.getElementById('stat-builds').innerText = "0";
+            document.getElementById('stat-landmarks').innerText = "0";
+            closeCatModal(); 
+            closeInfoModal();
+            closeHistoryModal();
+            toggleRequestMode(false);
+            togglePhotoMode(false);
+
+            // ☠️ ディストピア状態を完全に解除して、新しい街を静かに始める
+            dystopiaMode = false;
+            dystopiaEnded = false;
+            dystopiaDesertLevel = 0;
+            dustParticlesApplied = false;
+            DYSTOPIA_AUTO_TRIGGER_YEAR = 800 + Math.floor(Math.random() * 400);
+            if (catDecayTimer) { clearInterval(catDecayTimer); catDecayTimer = null; }
+            if (flyingDecayTimer) { clearInterval(flyingDecayTimer); flyingDecayTimer = null; }
+            wildAnimals.forEach(a => { if (a.mesh) scene.remove(a.mesh); });
+            wildAnimals = [];
+            const vw = document.getElementById('vibrancy-wrap');
+            if (vw) vw.style.display = '';
+            const btnD = document.getElementById('btn-dystopia');
+            if (btnD) { btnD.innerText = '☠ DYSTOPIA MODE'; btnD.classList.remove('active'); btnD.disabled = false; }
+
+            dayTimeOffset = Date.now();
+            cityName = generateCityName();
+            document.getElementById('city-name-val').innerText = cityName;
+            
+            buildScene();
+            setCameraMode('auto');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+            if (bloomPass) bloomPass.setSize(window.innerWidth, window.innerHeight);
+            drawPixelSky(currentTheme);
+        }
+
+        // --- メインループ ---
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now();
+            
+            TWEEN.update();
+            updateCamera();
+            updateDayNight(time);
+            controls.update();
+            
+            animators.forEach(anim => {
+                if (Array.isArray(anim.obj)) {
+                    anim.update(time);
+                } else if (anim.obj && anim.obj.parent) {
+                    anim.update(time);
+                }
+            });
+
+            animalsAnimator.update(time);
+            pedestriansAnimator.update(time);
+            wildAnimalsAnimator.update(time);
+            updateSpeechBubblePosition();
+
+            if (composer) composer.render(); else renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
